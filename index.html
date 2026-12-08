@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ball Roguelike Prototype</title>
+<title>THE BALL FIGHT : 로그라이크</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 :root{--bg:#eef1f7;--card:#ffffff;--fg:#1d2233;--sub:#667089;--line:rgba(20,30,60,.1);--chip:#f1f3f9;--accent:#4c7cff;--accent-lip:#2f56c9;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
@@ -14,6 +14,14 @@ canvas:focus,canvas:focus-visible{outline:none}
 canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;display:flex;flex-direction:column;align-items:center;padding:20px 16px 28px;overflow-x:hidden}
 .top{display:flex;align-items:center;gap:12px;margin:0 0 2px}
+.cv #packBox{display:flex;align-items:center;gap:12px;padding:10px 14px;margin:0;flex:0 1 auto;width:auto;max-width:calc(100% - 90px);min-width:0;box-sizing:border-box}
+.cv #packBox h2{margin:0;flex:0 0 auto}
+.cv #packGrid{flex:0 0 auto;grid-template-columns:repeat(4,46px)}
+.cv #packDesc{flex:0 1 190px;width:190px;min-width:0;height:48px;overflow:hidden;display:flex;align-items:center;font-size:12px;line-height:1.3;margin:0;padding:0;background:none}
+@media(max-width:520px){.cv #packDesc{display:none}}
+.cvtop{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin:0 0 10px}
+.cvtop .ver{margin:0 0 4px 6px;flex:0 0 auto}
+.ver{position:static;font-size:12px;font-weight:700;letter-spacing:.3px;color:var(--sub);opacity:.85;pointer-events:none;user-select:none;z-index:5}
 .logo{position:relative;width:26px;height:26px;border-radius:50%;background:#4696ff;box-shadow:inset -4px -5px 0 rgba(0,0,0,.22)}
 .logo::after{content:"";position:absolute;left:18px;top:8px;width:16px;height:16px;border-radius:50%;background:#eb5050;box-shadow:inset -3px -3px 0 rgba(0,0,0,.22)}
 h1{font-size:21px;font-weight:800;letter-spacing:-.01em;margin:0 0 0 8px}
@@ -72,14 +80,12 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 </style>
 </head>
 <body>
-<header class="top"><span class="logo" aria-hidden="true"></span><h1>Ball Roguelike</h1></header>
-<p class="lead">무기를 고르고 맵을 따라 전투 · 정비 · 보스를 돌파하세요</p>
 <div class="stage">
   <div class="col">
     <div class="panel" id="mineBox"><h2>보유 유물</h2><div id="mineList"></div><div class="desc" id="mineDesc"></div></div>
-    <div class="panel" id="packBox"><h2>배낭</h2><div id="packGrid"></div><div class="desc" id="packDesc"></div></div>
   </div>
   <div class="cv">
+    <div class="cvtop"><div class="ver" id="ver">Alpha v0.1</div><div class="panel" id="packBox"><h2>배낭</h2><div id="packGrid"></div><div class="desc" id="packDesc"></div></div></div>
     <canvas id="c" width="600" height="600" tabindex="0"></canvas>
     <div class="bar"><button class="btn primary" id="dodgeBtn" disabled>회피 (F)</button><button class="btn" id="pauseBtn" disabled>일시정지 (Space)</button><div class="seg" id="spdSeg"><button data-s="0.5">x0.5</button><button data-s="1" class="on">x1.0</button><button data-s="2">x2.0</button></div><button class="btn" id="upBtn" disabled>강화 현황</button><button class="btn" id="setBtn">설정</button></div>
   </div>
@@ -104,7 +110,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     <div style="display:flex;gap:8px;margin-top:6px"><input type="text" id="codeIn" autocomplete="off" spellcheck="false" maxlength="20" placeholder="코드를 입력하세요" style="flex:1;min-width:0;padding:8px 10px;border:1px solid #cfd6e6;border-radius:8px;font-size:14px;font-family:inherit"><button class="btn" id="codeBtn">적용</button></div>
     <div id="codeMsg" style="min-height:18px;margin-top:6px;font-size:13px;font-weight:600"></div>
     <div id="codeList" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div>
-    <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px"><button class="btn" id="giveUp" hidden>게임 포기</button><button class="btn" id="setClose" style="margin-left:auto">닫기</button></div>
+    <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px"><button class="btn" id="saveExit" hidden>저장하고 나가기</button><button class="btn" id="giveUp" hidden>게임 포기</button><button class="btn" id="setClose" style="margin-left:auto">닫기</button></div>
   </div>
 </div>
 <script>
@@ -184,6 +190,15 @@ function initAudio() {   // 브라우저 정책상 첫 클릭 이후에 시작
     try { actx.decodeAudioData(u.buffer, b => { bufs[k] = b; }, () => {}); } catch (e) {}
   }
 }
+// ---- 시드 난수: 노드(전투·이벤트·정비·상점)마다 시드를 고정해, 이어하기·타임 머신으로 다시 들어가도 같은 결과가 나오게 함
+const _nativeRandom = Math.random;
+let rngS = 0, rngBase = false, rngMute = false, nodeKey = 0, evN = 0;
+function hsh(...v) { let h = 0x811c9dc5; for (const x of v) { const t = String(x); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= 0xff; h = Math.imul(h, 16777619); } return h | 0; }
+function seededRand() { rngS = (rngS + 0x6D2B79F5) | 0; let t = Math.imul(rngS ^ (rngS >>> 15), 1 | rngS); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+Math.random = () => (rngBase && !rngMute) ? seededRand() : _nativeRandom();
+const reseed = tag => { rngS = hsh(nodeKey, tag); rngBase = true; };   // 현재 노드 시드 + 태그로 난수열을 새로 시작
+const nativeOnly = fn => { const m = rngMute; rngMute = true; try { return fn(); } finally { rngMute = m; } };   // 시간·입력에 따라 호출 횟수가 달라지는 곳은 시드 난수를 쓰지 않음
+const SIM_DT = 1 / 180; let simAcc = 0;   // 전투는 고정 간격으로 진행 (프레임 속도와 무관하게 같은 결과)
 function sfx(name, vol = 1) {
   if (demoMute) return;   // 메인 화면 배경 전투는 소리 없음
   if (!actx || !bufs[name] || settings.sfx <= 0) return;
@@ -197,7 +212,8 @@ function sfx(name, vol = 1) {
 }
 // 투기장 관중 환호: 무작위 1~3, 너무 겹치지 않게 간격 제한
 let lastCrowd = -9, crowdHype = 0;
-function crowdSfx(vol = 0.7) {
+function crowdSfx(vol = 0.7) { nativeOnly(() => crowdSfx0(vol)); }
+function crowdSfx0(vol) {
   if (!actx) return;
   const now = actx.currentTime;
   if (now - lastCrowd < 0.7) return;
@@ -262,7 +278,11 @@ function damage(target, n, src, extra) {
   const base = n;
   if (n > 0 && has(target, "victor") && bt && bt.t < 3) n = Math.max(1, Math.round(n * 0.5));   // 승자의 목걸이
   if (has(target, "glass")) n = Math.floor(n * 1.3);                         // 유리 조각 (받는 피해)
+  const hp0 = target.hp;
   target.hp = Math.max(0, target.hp - n);
+  if (n > 0 && typeof run === "object" && run && bt && !(bt.cfg && bt.cfg.spectate) && !target.inf) {   // 종료 요약용 누적 피해
+    const d = hp0 - target.hp; if (target === player) run.takenDmg = (run.takenDmg || 0) + d; else if (src === player) run.dealtDmg = (run.dealtDmg || 0) + d;
+  }
   if (n > 0 && inArenaFight()) { crowdSfx(); crowdHype = Math.min(1, crowdHype + Math.min(0.2, n / 120)); }   // 투기장: 누군가 피해를 입으면 관중 소리
   if (n > 0) {
     target.pfN = 0;
@@ -1533,10 +1553,10 @@ function hud(b, x, align, y) {
 /* ---------- 맵 / 진행 ---------- */
 function startRun() {
   giveMode = false;
-  run = { floor: 1, gold: 100, maxHp: 100, hp: 100, sb: 0, dodges: 1, wi: sel, up: {}, relics: [], pack: [null, null, null, null], evSeen: {}, zip: false, partsArmed: false, mode, asc: mode === "ascend" ? ascSel : 0, cleared: false };
+  rngBase = false; run = { seed: Math.floor(_nativeRandom() * 2147483647), floor: 1, gold: 100, maxHp: 100, hp: 100, sb: 0, dodges: 1, wi: sel, up: {}, relics: [], pack: [null, null, null, null], evSeen: {}, zip: false, partsArmed: false, mode, asc: mode === "ascend" ? ascSel : 0, cleared: false };
   if (ascHas(1)) run.gold = 50;                       // 승천 1: 시작 골드 -50%
   if (ascHas(2)) run.hp = Math.floor(run.maxHp * 0.8);   // 승천 2: 체력 20% 감소 상태로 시작
-  recordBest(); genMap(); scene = "map";
+  recordBest(); genMap(); scene = "map"; saveRun();
 }
 function genMap() {
   run.map = [];
@@ -1578,6 +1598,53 @@ function available() {
   return run.map[run.pos.r][run.pos.c].links.map(c => run.map[run.pos.r + 1][c]);
 }
 function snapRun() { try { run.snap = JSON.stringify(run, (k, v) => (k === "ev" || k === "shop" || k === "snap" || k === "opts") ? undefined : v); } catch (e) { run.snap = null; } }
+const SAVE_KEY = "bb_save", SAVE_VER = 1;
+function saveRun() {   // 맵에 들어올 때마다 자동 저장 (노드 입장 직전 상태)
+  try {
+    if (!run || !run.map) return;
+    const d = JSON.stringify(run, (k, v) => (k === "ev" || k === "shop" || k === "snap" || k === "opts") ? undefined : v);
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VER, t: Date.now(), run: d }));
+  } catch (e) {}
+}
+let nodeLog = [], replaying = false;
+function persistNode() {   // 노드 안에서 한 선택(이벤트 선택·배팅)을 기록: 노드 입장 직전 상태 + 선택 기록을 저장 → 이어하기 때 같은 선택을 재현
+  try {
+    if (!run || !run.snap || !run.pos || !nodeLog.length) return;
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VER, t: Date.now(), run: run.snap, node: run.pos, log: nodeLog }));
+  } catch (e) {}
+}
+function logNode(a) { if (replaying) return; nodeLog.push(a); persistNode(); }
+function replayNode(node, log) {
+  replaying = true;
+  try {
+    enter(run.map[node.r][node.c]);
+    for (const a of log) {
+      if (a.c !== undefined) { const st = run.ev.stage ? run.ev.def.stages[run.ev.stage] : run.ev.def; chooseEvent(st.choices[a.c]); }
+      else if (a.t) startBet();
+      else if (a.g) betGo(a.g[0], a.g[1]);
+    }
+    nodeLog = log.slice();
+  } catch (e) { nodeLog = []; }
+  replaying = false;
+}
+function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+function peekSave() {   // 유효한 저장이 있으면 요약 반환, 아니면 null (깨진 저장은 무시)
+  try {
+    const o = JSON.parse(localStorage.getItem(SAVE_KEY)); if (!o || o.v !== SAVE_VER) return null;
+    const r = JSON.parse(o.run);
+    if (!r || !Array.isArray(r.map) || !Array.isArray(r.pack) || !Array.isArray(r.relics) || typeof r.floor !== "number" || typeof r.hp !== "number" || !(r.wi in WEAPONS)) return null;
+    return { r, floor: r.floor, mode: r.mode, asc: r.asc, wi: r.wi };
+  } catch (e) { return null; }
+}
+function continueRun() {
+  const p = peekSave(); if (!p) { clearSave(); return; }
+  let sv = null; try { sv = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
+  run = p.r; run.ev = null; run.shop = null; run.snap = null; run.evCond = null; if (!run.seed) run.seed = Math.floor(_nativeRandom() * 2147483647); rngBase = false; simAcc = 0;
+  mode = run.mode; sel = run.wi; if (run.mode === "ascend") ascSel = run.asc || 0;
+  rewardPendGold = 0; rewardPendRelics = []; rewardPendNote = 0; rewardRelic = null; rewardChoice = null; betS = null;
+  giveMode = false; packKey = ""; scene = "map"; nodeLog = [];
+  if (sv && Array.isArray(sv.log) && sv.log.length && sv.node && run.map[sv.node.r] && run.map[sv.node.r][sv.node.c]) replayNode(sv.node, sv.log);
+}
 function timeTravel() {   // 일회용 타임 머신: 이번 노드 입장 직전 상태로 복귀
   if (!run || !run.snap) return;
   const o = JSON.parse(run.snap), i = o.pack.indexOf("timemachine"); if (i >= 0) o.pack[i] = null;   // 사용한 타임 머신은 소모
@@ -1588,10 +1655,11 @@ function timeTravel() {   // 일회용 타임 머신: 이번 노드 입장 직�
   packKey = ""; sfx("sceneTrans"); scene = "map";
 }
 function enter(n) {
-  snapRun();
+  snapRun(); if (!replaying) nodeLog = [];
   const jk = run.relics.filter(r => r === "jerky").length; if (jk) run.hp = Math.min(run.maxHp, run.hp + 2 * jk);   // 엄청 질긴 육포
   if (run.zip) { const zi = run.pack.indexOf("zipline"); if (zi >= 0) run.pack[zi] = null; run.zip = false; packKey = ""; }
   n.done = true; run.pos = { r: n.r, c: n.c }; run.nodes = (run.nodes || 0) + 1; (run.nodeT || (run.nodeT = {}))[n.t] = (run.nodeT[n.t] || 0) + 1;   // 돌파한 노드 수 (종류별)
+  nodeKey = hsh(run.seed, run.floor, run.nodes, n.r, n.c); evN = 0; reseed("enter"); simAcc = 0;   // 노드 시드 고정
   const f = run.floor;
   if (n.t === "normal") startBattle({ n: f, hp: enemyHp("normal", f), wis: [0, 1, 3], gold: GOLD, budget: (f === 1 && ascHas(13) ? 100 : (f - 1) * 100) });
   else if (n.t === "elite") startBattle({ n: 1, hp: enemyHp("elite", f), wis: [0, 1, 2, 3, 4, 5], gold: GOLD * 2, relic: true, budget: f * 100, color: "#8b1a1a", hud: "#e0605a", label: "ELITE" });
@@ -1905,6 +1973,7 @@ function spawnKit(owner) {
   bt.kits.push({ team: owner.team, owner, x: 40 + Math.random() * (W - 80), y: 40 + Math.random() * (H - 80), born: clock });
 }
 function launch() {
+  simAcc = 0;
   const sp = SPEED + player.sb;
   player.vx = Math.cos(bt.aim) * sp; player.vy = Math.sin(bt.aim) * sp;
   for (const f of [...bt.foes, ...bt.minions]) { const a = f.la !== undefined ? f.la : Math.random() * 6.283; f.vx = Math.cos(a) * SPEED; f.vy = Math.sin(a) * SPEED; }
@@ -2095,12 +2164,14 @@ function arenaRestore(c) {
   run.relics.length = 0; run.relics.push(...sn.relics);
 }
 function arenaLose() {
+  reseed("lose");
   rewardPendNote = 0; rewardNoteGot = 0;
   sfx("lose"); arenaRestore(bt.cfg);
   rewardRelic = null; rewardExtra = "무엇도 잃지 않았지만, 패배감을 얻고 떠납니다.."; rewardExtra2 = ""; rewardChoice = null; rewardGold = 0; rewardPendGold = 0; rewardPendRelics = []; rewardWarn = false; msg = "";
   rewardTitle = "패배..."; rewardLose = true; scene = "reward";
 }
 function win() {
+  reseed("win");   // 보상은 전투 과정과 무관하게 노드마다 고정
   sfx("win");
   const c = bt.cfg;
   rewardTitle = ""; rewardLose = false; rewardPendNote = 0; rewardNoteGot = 0;
@@ -2208,10 +2279,11 @@ function drawBattle() {
   }
 }
 /* ---------- 기타 화면 ---------- */
-function drawLogo(sub) {
-  say("BALL ROGUELIKE", W / 2 + 1, 106, 46, "#11141e", "center", 900);
-  say("BALL ROGUELIKE", W / 2, 101, 46, C.text, "center", 900);
-  say(sub, W / 2, 142, 15, C.sub, "center", 500);
+function drawLogo() {   // 두 줄 제목: THE BALL FIGHT / : 로그라이크
+  say("THE BALL FIGHT", W / 2 + 1, 106, 46, "#11141e", "center", 900);
+  say("THE BALL FIGHT", W / 2, 101, 46, C.text, "center", 900);
+  say(": 로그라이크", W / 2 + 1, 152, 28, "#11141e", "center", 800);
+  say(": 로그라이크", W / 2, 150, 28, "#ffe9a0", "center", 800);
 }
 // 메인 화면 배경: 체력 무한인 공 2개가 무작위 무기·강화 8개로 계속 싸움 (소리 없음)
 let demo = null, demoT = 0, demoLast = 0;
@@ -2242,13 +2314,23 @@ function drawDemoBg() {
   ctx.fillStyle = "rgba(14,17,26,0.42)"; ctx.fillRect(0, 0, W, H);   // 메뉴가 잘 보이도록 어둡게
 }
 // 메인 메뉴: 승천 모드 / 무한 모드 / 도감
+let menuArm = "", menuArmT = 0;
 function drawMenu() {
   drawDemoBg();
-  drawLogo("공을 튕겨 싸우는 로그라이크");
+  drawLogo();
   const n = Object.keys(RELICS).filter(k => seenRelics[k]).length;
-  button(150, 230, 300, 62, "승천 모드", () => { mode = "ascend"; sel = 0; ascSel = ascUnlock[sel] || 0; scene = "title"; }, { primary: true, size: 20, r: 16, icon: "crown", iconColor: "#ffd166", sub: "5층까지 도전 · 클리어 시 더 높은 난이도" });
-  button(150, 312, 300, 62, "무한 모드", () => { mode = "endless"; sel = 0; scene = "title"; }, { size: 20, r: 16, icon: "swords", iconColor: "#8fb0ff", sub: "끝없이 이어지는 층 · 얼마나 높이 올라갈 수 있을까", subColor: C.sub });
-  button(150, 394, 300, 62, "도감", () => { giveMode = false; codexSel = null; codexTab = 0; scene = "codex"; }, { size: 20, r: 16, icon: "gem", iconColor: C.gold, chip: `${n}/${Object.keys(RELICS).length}`, chipIcon: null });
+  const sv = peekSave(), arm = menuArm && clock - menuArmT < 3 ? menuArm : "";
+  let y0 = 230;
+  if (sv) {
+    const nm = sv.mode === "ascend" ? `승천 ${ascName(sv.asc || 0)}` : "무한 모드";
+    button(150, y0, 300, 62, "이어하기", () => continueRun(), { primary: true, size: 20, r: 16, icon: "swords", iconColor: "#ffd166", sub: `${nm} · ${sv.floor}층 · ${WNAME[sv.wi]} · HP ${Math.ceil(sv.r.hp)}`, subColor: "#e3ebff" });
+    y0 += 82;
+  }
+  const go = (m, fn) => () => { if (sv && arm !== m) { menuArm = m; menuArmT = clock; sfx("strange"); return; } menuArm = ""; fn(); };
+  const warn = m => arm === m ? { sub: "한 번 더 누르면 저장된 진행이 사라집니다", subColor: "#ff8a8a" } : null;
+  button(150, y0, 300, 62, "승천 모드", go("a", () => { mode = "ascend"; sel = 0; ascSel = ascUnlock[sel] || 0; scene = "title"; }), Object.assign({ primary: !sv, size: 20, r: 16, icon: "crown", iconColor: "#ffd166", sub: "5층까지 도전 · 클리어 시 더 높은 난이도", subColor: C.sub }, warn("a")));
+  button(150, y0 + 82, 300, 62, "무한 모드", go("e", () => { mode = "endless"; sel = 0; scene = "title"; }), Object.assign({ size: 20, r: 16, icon: "swords", iconColor: "#8fb0ff", sub: "끝없이 이어지는 층 · 얼마나 높이 올라갈 수 있을까", subColor: C.sub }, warn("e")));
+  button(150, y0 + 164, 300, 62, "도감", () => { giveMode = false; codexSel = null; codexTab = 0; scene = "codex"; }, { size: 20, r: 16, icon: "gem", iconColor: C.gold, chip: `${n}/${Object.keys(RELICS).length}`, chipIcon: null });
 }
 // 무기 선택 (모드 공통): 타이틀 로고 없이 화면 전체를 무기 목록에 사용 (무기가 늘어나면 줄이 자동으로 늘어남)
 const WORDER = [0, 1, 3, 5, 4, 2, 6];   // 무기 선택 화면 표시 순서
@@ -2570,6 +2652,12 @@ function makeShop(disc) {
   }) };
 }
 function chooseEvent(ch) {
+  const cst = run.ev && (run.ev.stage ? run.ev.def.stages[run.ev.stage] : run.ev.def), cidx = cst && cst.choices ? cst.choices.indexOf(ch) : -1;
+  chooseEvent0(ch);
+  if (cidx >= 0) logNode({ c: cidx });
+}
+function chooseEvent0(ch) {
+  reseed("ev" + (++evN));   // 선택 순서마다 고정된 결과
   let x = Math.random() * 100, out = ch.outs[ch.outs.length - 1];
   for (const o of ch.outs) { if (x < o.p) { out = o; break; } x -= o.p; }
   if (out.ev) { openEvent(out.ev); return; }
@@ -3176,6 +3264,7 @@ function drawEvent() {
 /* ---------- 투기장: 배팅 / 관전 ---------- */
 let betS = null;
 function startBet() {
+  reseed("bet"); logNode({ t: 1 });
   const f = run.floor, wb = Math.floor(Math.random() * WEAPONS.length), wr = (wb + 1 + Math.floor(Math.random() * (WEAPONS.length - 1))) % WEAPONS.length, mk = (x, col, team, label, wi) => {
     const up = randUp(wi, Math.round(f * 100 * 1.5 * (ascHas(6) ? 1.1 : 1)));
     const b = new Ball(x, H / 2 + (Math.random() - 0.5) * 120, BALL_R, BALL_MASS, col, label, enemyHp("elite", f), wi, up);
@@ -3185,7 +3274,8 @@ function startBet() {
   betS = { phase: "pick", blue: mk(150, "#4696ff", "p", "BLUE", wb), red: mk(450, "#eb5050", "e", "RED", wr), stake: 0, side: null, bt: null, last: clock, finT: 0, winner: null };
   scene = "bet";
 }
-function simBet(s, n) {   // 도박꾼의 렌즈: 같은 조건의 가상 전투를 여러 번 돌려 승률 추정
+function simBet(s, n) { return nativeOnly(() => simBet0(s, n)); }
+function simBet0(s, n) {   // 도박꾼의 렌즈: 같은 조건의 가상 전투를 여러 번 돌려 승률 추정
   const sbt = bt, sp = player, sc = cine, ss = shake, sm = demoMute, t0 = performance.now(), res = { blue: 0, red: 0, draw: 0, n: 0 };
   demoMute = true;
   try {
@@ -3203,6 +3293,7 @@ function simBet(s, n) {   // 도박꾼의 렌즈: 같은 조건의 가상 전투
   return res;
 }
 function betGo(side, stake) {
+  reseed("betgo"); logNode({ g: [side, stake] });   // 걸 편·금액과 무관하게 같은 경기 결과
   const s = betS; s.side = side; s.stake = stake; run.gold -= stake; goldDrop(0.6);
   for (const b of [s.blue, s.red]) { const a = Math.random() * 6.283; b.vx = Math.cos(a) * SPEED; b.vy = Math.sin(a) * SPEED; }
   s.bt = { foes: [s.red], minions: [], cfg: {}, launched: true, paused: false, userPause: false, dodgesLeft: 0, aim: 0, t: 0, mines: [], fx: [], noteGold: 0, shards: [], ending: null, endT: 0, dmgTexts: [], vfx: [], kits: [], tempUp: {}, spectate: true };
@@ -3246,8 +3337,9 @@ function drawBet() {
   bt = s.bt; player = s.blue; cine = null;
   const dt = Math.min(0.05, Math.max(0, clock - s.last)); s.last = clock;
   if (!uiOpen && !bt.fin) {
-    const tot = dt * speedMul, n = Math.max(1, Math.ceil(tot / 0.034));
-    for (let i = 0; i < n && !bt.fin; i++) stepBattle(tot / n);
+    s.acc = (s.acc || 0) + dt * speedMul; let k = 0; const m0 = rngMute; rngMute = false;
+    const t0 = performance.now(); while (s.acc >= SIM_DT && k < 40 && !bt.fin) { s.acc -= SIM_DT; k++; stepBattle(SIM_DT); if (performance.now() - t0 > 22) break; }
+    rngMute = m0; if (s.acc >= SIM_DT) s.acc = 0;
     if (!bt.fin && bt.t > 120) bt.fin = true;
   }
   cine = null;
@@ -3390,14 +3482,15 @@ function summaryTile(x, y, w, h, icon, col, label, value) {
   say(label, x + 42, y + h / 2 - 7, 10.5, C.sub, "left", 600);
   say(value, x + 42, y + h / 2 + 8, 14, C.text, "left", 800);
 }
-function drawSummary(x, y, w) {
+function drawSummary(x, y, w, full) {
   const up = Object.values(run.up).reduce((a, b) => a + b, 0), cw = (w - 8) / 2, h = 34, g = 4, nt = run.nodeT || {};
   const rows = [
     [WICON[run.wi], WCOL[run.wi], "무기 강화", `${WNAME[run.wi]} +${up}`], ["gem", C.gold, "보유 유물", `${run.relics.length}개`],
     ["coin", C.gold, "골드 사용량", `${run.gSpent || 0}`], ["coin", C.gold, "보유 골드", `${run.gold}`],
     ["heart", "#ff6b81", "최대 체력", `${run.maxHp}`], ["crown", C.gold, "도달 층", `${run.floor}층`]];
+  if (full) rows.push(["swords", "#8fb0ff", "준 피해", `${Math.round(run.dealtDmg || 0)}`], ["shield", "#ff9f6b", "받은 피해", `${Math.round(run.takenDmg || 0)}`]);
   rows.forEach((r, i) => summaryTile(x + (i % 2) * (cw + 8), y + Math.floor(i / 2) * (h + g), cw, h, ...r));
-  summaryTile(x, y + 3 * (h + g), w, h, "check", C.green, `돌파 노드 ${run.nodes || 0}개`, `전투 ${nt.normal || 0} · 정예 ${nt.elite || 0} · 미지 ${nt.event || 0} · 정비 ${nt.rest || 0} · 보스 ${nt.boss || 0}`);
+  summaryTile(x, y + (full ? 4 : 3) * (h + g), w, h, "check", C.green, `돌파 노드 ${run.nodes || 0}개`, `전투 ${nt.normal || 0} · 정예 ${nt.elite || 0} · 미지 ${nt.event || 0} · 정비 ${nt.rest || 0} · 보스 ${nt.boss || 0}`);
 }
 function drawReward() {
   chipRow(72, [[String(gShow()), "coin", C.gold], [`${run.hp}/${run.maxHp}`, "heart", "#ff6b81"], [`${WNAME[run.wi]} +${Object.values(run.up).reduce((a, b) => a + b, 0)}`, WICON[run.wi], WCOL[run.wi]]]);
@@ -3452,13 +3545,25 @@ function drawReward() {
     scene = "map";
   }), { primary: true, color: bcol });
 }
+function fmtTime(t) { t = Math.floor(t || 0); const m = Math.floor(t / 60), sc = t % 60; return `${m}:${String(sc).padStart(2, "0")}`; }
+function restartRun() { mode = run.mode; sel = run.wi; if (run.mode === "ascend") ascSel = run.asc || 0; clearSave(); startRun(); }   // 같은 모드·무기·승천 단계로 바로 새 판
 function drawOver() {
   recordBest();
-  card(70, 110, 460, 380, { r: 18 });
-  say("GAME OVER", W / 2, 162, 42, C.red, "center", 900);
-  say(run.mode === "ascend" ? `승천 ${ascName(run.asc)} · ${run.floor}층에서 쓰러졌습니다` : `무한 모드 · ${run.floor}층에서 쓰러졌습니다`, W / 2, 206, 16, C.sub, "center", 600);
-  drawSummary(90, 236, 420);
-  button(200, 408, 200, 54, "메뉴로", () => { scene = "menu"; }, { primary: true });
+  card(60, 50, 480, 510, { r: 18 });
+  say("GAME OVER", W / 2, 104, 40, C.red, "center", 900);
+  say(run.mode === "ascend" ? `승천 ${ascName(run.asc)} · ${run.floor}층에서 쓰러졌습니다` : `무한 모드 · ${run.floor}층에서 쓰러졌습니다`, W / 2, 142, 16, C.sub, "center", 600);
+  say(`플레이 시간 ${fmtTime(run.playT)}`, W / 2, 164, 13, C.mute, "center", 600);
+  drawSummary(90, 182, 420, true);
+  const rl = run.relics.slice(0, 24), ry = 392;
+  let hovK = null;
+  rl.forEach((k, i) => {
+    const cx = 90 + 17 + (i % 12) * 34.5, cy = ry + 24 + Math.floor(i / 12) * 34, on = hov(cx - 16, cy - 16, 32, 32);
+    ctx.beginPath(); ctx.arc(cx, cy, 15, 0, 7); ctx.fillStyle = on ? "rgba(255,201,74,0.3)" : "rgba(255,201,74,0.14)"; ctx.fill();
+    drawRelic(k, cx, cy, 18, C.gold); if (on) hovK = k;
+  });
+  say(hovK ? RELICS[hovK] : `보유 유물 ${run.relics.length}개${run.relics.length > 24 ? " (일부만 표시)" : ""}`, 90, ry + 4, 13, hovK ? C.gold : C.sub, "left", 700);
+  button(90, 486, 200, 54, "한 판 더", () => restartRun(), { primary: true });
+  button(310, 486, 200, 54, "메뉴로", () => { scene = "menu"; }, {});
 }
 /* ---------- 입력 / 루프 ---------- */
 function toCanvas(e) {
@@ -3594,6 +3699,15 @@ function useItem(i) {
   else if (k === "parts") { run.partsArmed = !run.partsArmed; sfx("click"); packKey = ""; }
 }
 function addCons(k) { if (!run) return false; const i = run.pack.indexOf(null); if (i < 0) return false; run.pack[i] = k; packKey = ""; sfx("itemGet"); return true; }
+// 보유 유물 창의 윗선을 게임 창(캔버스) 윗선에 맞춤 (배낭 막대 높이만큼 아래로)
+function alignCol() {
+  const col = document.querySelector(".col"), cv = document.getElementById("c"); if (!col || !cv) return;
+  col.style.marginTop = "0px"; const d = cv.getBoundingClientRect().top - col.getBoundingClientRect().top;
+  if (d > 0) col.style.marginTop = d + "px";
+}
+window.addEventListener("resize", alignCol); window.addEventListener("load", alignCol); if (document.fonts && document.fonts.ready) document.fonts.ready.then(alignCol);
+if (window.ResizeObserver) new ResizeObserver(alignCol).observe(document.querySelector(".cvtop"));
+alignCol();
 const elPackGrid = document.getElementById("packGrid"), elPackDesc = document.getElementById("packDesc");
 function syncPack() {
   const pk = run ? run.pack : [null, null, null, null];
@@ -3603,7 +3717,7 @@ function syncPack() {
   if (key === packKey) return;
   packKey = key; elPackGrid.innerHTML = "";
   const info = k => k ? `${CONS[k].name} — ${CONS[k].desc}` : "";
-  const def = "소모품을 누르거나 숫자키 1~4로 사용합니다.";
+  const def = "";
   elPackDesc.textContent = packMsg || def;
   pk.forEach((k, i) => {
     const b = document.createElement("button"); b.className = "slot" + (k ? "" : " empty");
@@ -3810,13 +3924,17 @@ function applyCode(raw) {
 }
 document.getElementById("codeBtn").addEventListener("click", () => applyCode(elCodeIn.value));
 elCodeIn.addEventListener("keydown", e => { if (e.key === "Enter") applyCode(elCodeIn.value); });
+const elSaveExit = document.getElementById("saveExit");
+elSaveExit.addEventListener("click", () => {   // 마지막 맵 저장을 유지한 채 메인 메뉴로 (이어하기로 복귀)
+  recordBest(); closeSet(); stopAllLoops(); run = null; cine = null; shake = 0; bt = null; scene = "menu";
+});
 const elGive = document.getElementById("giveUp"); let giveTimer = 0;
 function resetGive() { clearTimeout(giveTimer); elGive.classList.remove("danger"); elGive.textContent = "게임 포기"; }
-function openSet() { uiOpen = true; elCodeMsg.textContent = ""; applyVol(); elShake.checked = settings.shake; elTrans.checked = settings.trans; elDark.checked = settings.dark; resetGive(); elGive.hidden = !(run && inRunScene() && scene !== "over"); elSet.hidden = false; }
+function openSet() { uiOpen = true; elCodeMsg.textContent = ""; applyVol(); elShake.checked = settings.shake; elTrans.checked = settings.trans; elDark.checked = settings.dark; resetGive(); elGive.hidden = !(run && inRunScene() && scene !== "over"); elSaveExit.hidden = elGive.hidden || !!(run && run.cleared) || !peekSave(); elSet.hidden = false; }
 function closeSet() { uiOpen = false; elSet.hidden = true; resetGive(); }
 elGive.addEventListener("click", () => {   // 두 번 눌러야 포기 (실수 방지)
   if (!elGive.classList.contains("danger")) { elGive.classList.add("danger"); elGive.textContent = "정말 포기? 한 번 더"; giveTimer = setTimeout(resetGive, 3000); return; }
-  recordBest(); closeSet(); stopAllLoops(); run = null; cine = null; shake = 0; scene = "menu";
+  recordBest(); clearSave(); closeSet(); stopAllLoops(); run = null; cine = null; shake = 0; scene = "menu";
 });
 document.getElementById("setBtn").addEventListener("click", openSet);
 document.getElementById("setClose").addEventListener("click", closeSet);
@@ -3910,8 +4028,16 @@ function flyDraw(dt) {
 }
 
 const EV_FLOOR_ONLY = ["bandit", "wanderer", "pouch", "stranger"];   // 층마다 한 번만 나오는 이벤트: 새 층에서 조건이 다시 만족돼도 효과음 없음
+let saveScene = null;
 function frame(now) {
+  rngMute = false;
   const dt = Math.min(0.05, (now - last) / 1000);
+  if (run && inRunScene() && scene !== "over" && !run.cleared) run.playT = (run.playT || 0) + dt;   // 플레이 시간
+  if (scene !== saveScene) {   // 장면 전환 시 자동 저장/삭제
+    if (scene === "map" && run && run.map) saveRun();
+    else if (scene === "over" || (run && run.cleared && scene !== "menu")) clearSave();
+    saveScene = scene;
+  }
   if (run) { if (run.gPrev === undefined) run.gPrev = run.gold; if (run.gold < run.gPrev) run.gSpent = (run.gSpent || 0) + (run.gPrev - run.gold); run.gPrev = run.gold; }   // 골드 사용량 집계
   if (run) {   // 이벤트 등장 조건이 새로 만족되면 기묘한 효과음 (게임 시작 때 이미 만족된 조건은 제외)
     try {
@@ -3936,9 +4062,9 @@ function frame(now) {
   const cp = cine ? cine.t / cine.dur : 1;
   const ts = cine ? (cp < 0.75 ? 0.15 : 0.15 + 0.85 * (cp - 0.75) / 0.25) : 1;   // 슬로우모션 후 서서히 복귀
   if (!(scene === "battle" && bt.launched && !bt.paused && !bt.userPause && !uiOpen && !bt.ending)) stopAllLoops();
-  if (scene === "battle" && bt.launched && !bt.paused && !bt.userPause && !uiOpen) { const tot = dt * ts * speedMul, n = Math.max(1, Math.ceil(tot / 0.034)); for (let i = 0; i < n; i++) if (scene === "battle") stepBattle(tot / n); }
+  if (scene === "battle" && bt.launched && !bt.paused && !bt.userPause && !uiOpen) { if (ts < 1) { const tot = dt * ts * speedMul, n = Math.max(1, Math.ceil(tot / SIM_DT)); for (let i = 0; i < n && scene === "battle"; i++) stepBattle(tot / n); simAcc = 0; } else { simAcc += dt * ts * speedMul; let k = 0; const t0 = performance.now(); while (simAcc >= SIM_DT && k < 40) { simAcc -= SIM_DT; k++; if (scene !== "battle") break; stepBattle(SIM_DT); if (performance.now() - t0 > 22) break; } if (simAcc >= SIM_DT) simAcc = 0; } } else simAcc = 0;   // 슬로우모션 중에는 프레임마다 작은 간격으로 진행해 부드럽게 (이 구간만 고정 간격 아님)
   shake = Math.max(0, shake - SHAKE_DECAY * dt);
-  canvas.style.transform = settings.shake && shake > 0 ? `translate(${(Math.random() * 2 - 1) * shake}px, ${(Math.random() * 2 - 1) * shake}px)` : "";
+  canvas.style.transform = settings.shake && shake > 0 ? `translate(${(_nativeRandom() * 2 - 1) * shake}px, ${(_nativeRandom() * 2 - 1) * shake}px)` : "";
   clock += dt;
   const sKey = scene + (scene === "event" && run && run.ev && run.ev.stage ? ":" + run.ev.stage : "");
   if (sKey !== lastScene) {
@@ -3946,6 +4072,7 @@ function frame(now) {
     lastScene = sKey;
   }
   if (trans) { trans.t += dt; if (trans.t >= TRANS_DUR) trans = null; }
+  rngMute = true;   // 그리기 중 난수는 시드 난수열을 소모하지 않음
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
   ({ menu: drawMenu, codex: drawCodex, title: drawTitle, map: drawMap, battle: drawBattle, rest: drawRest, reward: drawReward, over: drawOver, event: drawEvent, shop: drawShop, bet: drawBet })[scene]();
   if (scene === "battle" && bt.userPause) {
@@ -3966,6 +4093,7 @@ function frame(now) {
   }
   flyDraw(dt);
   canvas.style.cursor = btns.some(b => hov(b.x, b.y, b.w, b.h)) ? "pointer" : scene === "battle" && bt && (!bt.launched || bt.paused) ? "crosshair" : "default";
+  rngMute = false;
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
