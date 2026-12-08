@@ -8,7 +8,7 @@
 ## 실행 방법
 
 - `index.html`을 브라우저(Chrome 권장)로 열면 바로 실행됩니다.
-- 혹은 해당 링크(https://miningkey.github.io/THE-BALL-FIGHT-ROGUELIKE)에서 실행 가능합니다.
+- 혹은 해당 링크를 이용하세요. : https://miningkey.github.io/THE-BALL-FIGHT-ROGUELIKE
 - 소리가 나려면 화면을 한 번 클릭해야 합니다.
 
 ## 게임 소개
