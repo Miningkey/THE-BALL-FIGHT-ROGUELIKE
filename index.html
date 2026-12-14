@@ -143,7 +143,7 @@ function bgmTarget() { return settings.music * settings.music * 0.8; }
 const BGM_KEEP = {};   // 재생 위치를 유지하는 트랙 (없음: 곡이 바뀌면 다음에 처음부터 재생)
 const BGM_GAIN = { camp: 0.7 };
 // 소리 파일은 assets 폴더에 따로 둠 (효과음은 미리 받아 두고, 음악은 그 장면에 들어갈 때 받음)
-const SND_NAMES = ["angelBoom", "angelLand", "angelRise", "arenaHorn", "arenaStart", "arrowBounce", "arrowHit", "ballHit", "bowCharge", "bowShot", "click", "crowd1", "crowd2", "crowd3", "dagHit1", "dagHit2", "deathE", "deathP", "dodge", "dodgeReady", "featherGet", "featherSlam", "featherStab", "featherWarn", "goldCount", "goldGet", "goldLose", "goldUse", "gsHit", "gsTemper", "gsWave", "heal", "heavyImpact", "hellOpen", "hellSink", "hit1", "hit2", "itemGet", "launch", "lose", "masterwork", "node", "relicGet", "sceneTrans", "shieldBlock1", "shieldBlock2", "shieldBlock3", "shieldBreak", "shieldRegen", "slowIn", "slowOut", "spinSlow", "strange", "thornSet", "thornStab", "threadBreak", "threadHit", "threadSet", "throw", "throwHit", "unlock", "wall1", "wall2", "wall3", "win"];
+const SND_NAMES = ["angelBoom", "angelLand", "angelRise", "arenaHorn", "arenaStart", "arrowBounce", "arrowHit", "ballHit", "bowCharge", "bowShot", "chainAttach", "chainSnap", "chainTense", "click", "crowd1", "crowd2", "crowd3", "dagHit1", "dagHit2", "deathE", "deathP", "dodge", "dodgeReady", "featherGet", "featherSlam", "featherStab", "featherWarn", "goldCount", "goldGet", "goldLose", "goldUse", "gsHit", "gsTemper", "gsWave", "heal", "heavyImpact", "hellOpen", "hellSink", "hit1", "hit2", "itemGet", "launch", "lose", "masterwork", "node", "relicGet", "sceneTrans", "shieldBlock1", "shieldBlock2", "shieldBlock3", "shieldBreak", "shieldRegen", "slowIn", "slowOut", "spinSlow", "strange", "thornSet", "thornStab", "threadBreak", "threadHit", "threadSet", "throw", "throwHit", "unlock", "wall1", "wall2", "wall3", "win"];
 const MUS_NAMES = ["arena", "battle", "boss", "bossAngel", "bossThread", "camp", "elite", "event", "gameover", "map", "menu", "rest"];
 function bgmSrc(name) { return MUS_NAMES.includes(name) ? `assets/music/${name}.mp3` : null; }
 const sfxRaw = {};   // 효과음 원본 (첫 클릭 전에 미리 받아 둠)
@@ -265,6 +265,7 @@ function damage(target, n, src, extra) {
   let heart = false;
   if (src && !extra) {
     if (cnt("quick") && bt && bt.t < 1.5) n *= 2;                              // 퀵 스타터
+    if (target.vulnT > 0) n = Math.floor(n * 1.2);   // 사슬 일반: 뜯긴 적은 1초간 받는 피해 +20%
     if (has(src, "finisher") && target.hp <= target.maxHp * 0.2) n = Math.floor(n * 1.5);     // 결정타: +50% (내림)
     heart = has(src, "heart") && src.hp <= src.maxHp * 0.15;                 // 피를 뿜는 심장
     if (has(src, "leech") && !(src.leechCd > 0)) { src.hp = Math.min(src.maxHp, src.hp + 3); src.leechCd = 8; }   // 체력 흡수기
@@ -469,9 +470,9 @@ const makeDagger = up => {
       const step = me.maxHp * 0.12;
       while (w.lost >= step) { w.lost -= step; w.rate += 1.5 * n("d_pain"); ring(me, "#ff6b6b"); }
     }
-    if (n("d_burst") && !w.burstOn) { w.burstOn = true; masterProc(me, "걸작 · 회전 +12.0/s"); }   // 전투 시작 순간
+    if (n("d_burst") && !w.burstOn) { w.burstOn = true; masterProc(me, "spin"); }   // 전투 시작 순간
     if (n("d_burst") && w.t >= 8 && !w.burstEnd) { w.burstEnd = true; fx({ k: "ring", x: me.x, y: me.y, r0: me.r + 20, r1: me.r, life: 0.35, color: GRADE[3].col, w: 3, a: 0.7 }); }   // 끝나는 순간
-    if (n("d_10s") && !w.done10 && w.t >= 10) { w.done10 = true; w.rate *= 1.5; masterProc(me, "걸작 · 회전 ×1.5"); }   // 10초 시점에 한 번 1.5배
+    if (n("d_10s") && !w.done10 && w.t >= 10) { w.done10 = true; w.rate *= 1.5; masterProc(me, "spin"); }   // 10초 시점에 한 번 1.5배
     if (n("d_20") && !w.reach20 && w.eff() >= 20) { w.reach20 = true; w.bonus += n("d_20"); ring(me, "#ffd166"); }   // 최초로 20.0/s 달성
   };
   const crit = () => (n("d_crit") && Math.random() < 0.2 ? n("d_crit") : 0);   // 20% 확률 추가 피해
@@ -729,7 +730,7 @@ class Bow {
       if (n("bw_bonus") && Math.random() < this.bonusP) { extra++; this.bonusP /= 2; }   // 걸작: 20% 확률로 '화살' 1개 추가, 발동할 때마다 확률 절반 (그 전투 동안)
       if (me.relics.includes("mystic") && ++this.pulls % 8 === 0) this.queue.push({ big: true });   // 신비로운 화살: '뽑기' 8회마다
     }
-    if (extra) masterProc(me, `걸작 · 화살 +${extra}`);
+    if (extra) masterProc(me, "arrow");
     this.gain(me, k + extra);
     return k;
   }
@@ -982,41 +983,172 @@ function thornTick(b, other) {   // '파고들기': '박힌 가시' 개수만큼
   for (let i = 0; i < (t.grow || 0); i++) if (Math.random() < 0.1) d += 1;   // 조잡: 10% 확률로 피해 +1
   if (w && w.n("th_mult")) d = Math.floor(d * 1.5);                            // 걸작: 피해 1.5배 (내림)
   unblock = true; gdamage(b, d, t.owner); unblock = false;
+  for (let i = 0; i < Math.min(8, 3 + t.n); i++) {   // '파고들기': 몸에서 가시가 솟구침
+    const a = Math.random() * 6.283; fx({ k: "chip", x: b.x + Math.cos(a) * b.r * 0.8, y: b.y + Math.sin(a) * b.r * 0.8, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160, rot: a, vr: 0, s: 7, color: "#b88cff", life: 0.3 });
+  }
   if (w && w.n("th_dig") && Math.random() < 0.15) t.n++;                        // 견고: 15% 확률로 '박힌 가시' +1
   return d;
 }
 const ORB_MAX_SPEED = 2500;   // 구슬 속도 상한
 // 구슬: 작은 구슬을 무작위 방향으로 발사 (초기 피해 4). 같은 대상에게는 새로 부딪힐 때만 피해 (0.15초 간격)
+/* ---------- 사슬: 충돌 시 '부착', 멀어져 '뜯기' ---------- */
+const CHAIN_LEN = 350;
+class Chain {
+  constructor(up) {
+    const n = id => nUp(up, id); this.n = n;
+    this.name = "사슬"; this.fxColor = "#c3cbdb"; this.chains = [];
+    this.base = 1 + n("c_dmg"); this.max = 1 + n("c_max"); this.bonus = 0;
+    this.len = Math.max(120, CHAIN_LEN * Math.pow(0.92, n("c_len")) * (n("c_big") ? 1.3 : 1));
+    this.spdA = 0; this.spdB = 0; this.dotT = new Map(); this.cd = new Map();
+  }
+  own() { return this.chains.filter(c => !c.wall).length; }
+  curLen() { return this.len * (this.n("c_grow") && this.bonus >= 5 ? 0.85 : 1); }   // 일반: 뜯기로 증가한 피해량이 5 이상이면 사슬 길이 -15%   // 벽에 연결된 사슬은 최대 개수에 세지 않음
+  dmg(c) {   // '뜯기' 피해
+    let d = this.base + this.bonus;
+    if (c && this.n("c_quick") && c.t <= 1.5) d += 2 * this.n("c_quick");   // 일반: 부착 후 1.5초 안에 뜯기면 +2
+    if (c && this.n("c_time")) d += Math.min(5, Math.floor(c.t / 0.4 + 1e-9));   // 견고: 부착 시간 0.4초당 +1 (최대 +5)
+    if (this.n("c_big")) d *= 2;                                               // 걸작: 피해 2배
+    return d;
+  }
+  end(me, c) { return c.wall || me; }
+  collide(me, f) {   // 적과 충돌 → '부착'
+    if (f.hp <= 0 || f.gone || (this.cd.get(f) || 0) > 0) return;
+    this.cd.set(f, 0.15);
+    if (this.n("c_rehit") && this.chains.some(c => c.f === f)) { hitFrom = f; damage(f, 2 * this.n("c_rehit"), me); hitFrom = null; }   // 일반: 부착된 적과 다시 충돌 시 피해 2
+    if (this.own() >= this.max) return;
+    this.chains.push({ f, t: 0, wall: null });
+    if (this.n("c_hit")) { hitFrom = f; damage(f, this.n("c_hit"), me); hitFrom = null; }   // 조잡: 부착 시 피해 1
+    if (this.n("c_aspd")) this.spdA = 0.5;
+    fx({ k: "ring", x: f.x, y: f.y, r0: f.r, r1: f.r + 18, life: 0.25, color: "#c3cbdb", w: 3, a: 0.85 });
+    sfx("chainAttach", me === player ? 0.75 : 0.5);
+  }
+  onWall(me, tgt, px, py) {   // 견고: 벽에 충돌하면 부착된 사슬이 그 벽면에 연결됨
+    if (!this.n("c_wall")) return;
+    let moved = false;
+    for (const c of this.chains) if (!c.wall) { c.wall = { x: px, y: py }; moved = true; fx({ k: "ring", x: px, y: py, r0: 4, r1: 22, life: 0.3, color: "#c3cbdb", w: 3, a: 0.85 }); }
+    if (moved) sfx("chainAttach", me === player ? 0.75 : 0.5);   // 벽면 연결: 부착과 같은 소리
+  }
+  speedMult() { return 1 + (this.spdA > 0 ? 0.15 * this.n("c_aspd") : 0) + (this.spdB > 0 ? 0.1 * this.n("c_bspd") : 0); }
+  near() { return false; }
+  snap(me, c) {   // '뜯기'
+    const f = c.f, e = this.end(me, c), d = this.dmg(c);
+    hitFrom = { x: (f.x + e.x) / 2, y: (f.y + e.y) / 2 }; const ok = damage(f, d, me); hitFrom = null;
+    const mx = (f.x + e.x) / 2, my = (f.y + e.y) / 2, ang = Math.atan2(f.y - e.y, f.x - e.x);   // 뜯기: 끊어진 지점에서 사슬 고리가 사방으로 튐
+    fx({ k: "flash", x: mx, y: my, r: 14, life: 0.14, color: "#ffffff" });
+    fx({ k: "ring", x: mx, y: my, r0: 6, r1: 34, life: 0.28, color: "#c3cbdb", w: 3, a: 0.8 });
+    chips(mx, my, ang + Math.PI / 2, 4, 2.6, 320, "#c3cbdb", 6.5, "link"); chips(mx, my, ang - Math.PI / 2, 4, 2.6, 320, "#dfe5ef", 6, "link");
+    for (let i = 0; i < 6; i++) { const a = Math.random() * 6.283, v = 260 + Math.random() * 220; fx({ k: "spark", x: mx, y: my, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.22, color: i % 2 ? "#ffffff" : "#ffd9a0", w: 2 }); }
+    sfx("chainSnap", me === player ? 0.85 : 0.55);
+    if (!ok) return;
+    if (this.n("c_bspd")) this.spdB = 1;                                                   // 조잡: 뜯기 후 1초 이동 속도 +10%
+    for (let i = 0; i < this.n("c_heal"); i++) if (Math.random() < 0.1 && me.hp > 0 && me.hp < me.maxHp) { me.hp += 1; spawnHeal(me, 1); }   // 조잡: 10% 회복
+    const was = this.bonus; this.bonus += this.n("c_twice") ? 2 : 1;   // 기본: '뜯기'할 때마다 그 전투 동안 피해량 +1 (걸작: +2)
+    if (this.n("c_grow") && was < 5 && this.bonus >= 5) fx({ k: "ring", x: me.x, y: me.y, r0: me.r, r1: me.r + 30, life: 0.4, color: "#c3cbdb", w: 4, a: 0.9 });   // 사슬이 짧아지는 순간
+    if (this.n("c_vuln")) f.vulnT = 1;                                                     // 일반: 1초간 받는 피해 +20%
+    if (this.n("c_pull") && f.hp > 0) {   // 걸작: 뜯긴 적을 내 쪽으로 세게 끌어당김
+      const dx = me.x - f.x, dy = me.y - f.y, L = Math.hypot(dx, dy) || 1, sp = Math.max(700, Math.hypot(f.vx, f.vy));
+      f.vx = dx / L * sp; f.vy = dy / L * sp; masterProc(me, "pull");
+    }
+  }
+  update(me, foes, dt) {
+    this.spdA = Math.max(0, this.spdA - dt); this.spdB = Math.max(0, this.spdB - dt);
+    for (const [k, v] of this.cd) this.cd.set(k, v - dt);
+    this.chains = this.chains.filter(c => c.f.hp > 0 && !c.f.gone && foes.includes(c.f));   // 대상이 사라지면 사슬만 사라짐
+    const on = new Set(this.chains.map(c => c.f));
+    for (const f of on) {
+      if (this.n("c_slow") && !(f.slowT > 0.05 && (f.slowK || 1) < 0.9)) { f.slowT = 0.05; f.slowK = 0.9; }   // 조잡: 부착된 적 이동 속도 -10%
+      if (this.n("c_dot")) { const t = (this.dotT.get(f) || 0) + dt; if (t >= 0.75) { this.dotT.set(f, t - 0.75); hitFrom = f; damage(f, this.n("c_dot"), me, true); hitFrom = null; } else this.dotT.set(f, t); }   // 견고: 0.75초마다 피해 1
+    }
+    for (const k of [...this.dotT.keys()]) if (!on.has(k)) this.dotT.delete(k);
+    const snapped = [];
+    const tense = (b, k) => { if (!(b.tensT > bt.t) || k < b.tensK) b.tensK = k; b.tensT = bt.t + 0.02; };   // 장력: 여러 사슬이면 가장 강한 감속
+    const drag = (b, q, ux, uy) => {   // 장력: 이 공이 사슬 방향으로 멀어지는 중일 때만 감속 (진행 방향은 그대로, 속력만 줄임)
+      if (b.vx * ux + b.vy * uy <= 0) return;   // (ux, uy): 이 공이 멀어지는 방향
+      const v = Math.hypot(b.vx, b.vy), lo = SPEED * 0.45; if (v <= lo) return;
+      const nv = Math.max(lo, v * Math.max(0, 1 - 10 * q * q * dt)); b.vx *= nv / v; b.vy *= nv / v;
+    };
+    for (const c of this.chains) {
+      c.t += dt; const e = this.end(me, c), d = Math.hypot(c.f.x - e.x, c.f.y - e.y);
+      const LEN = this.curLen();
+      if (d >= LEN) { snapped.push(c); continue; }
+      const q = (d / LEN - 0.5) / 0.5;   // 사슬 길이의 50%부터 팽팽해지며 양쪽 공이 느려짐
+      c.q = Math.max(0, q);
+      const ux = (c.f.x - e.x) / (d || 1), uy = (c.f.y - e.y) / (d || 1);   // 끝점 → 적 방향
+      const sep = (c.f.vx * ux + c.f.vy * uy) - (c.wall ? 0 : me.vx * ux + me.vy * uy);   // 서로 멀어지는 속도
+      if (q >= 0.6 && sep > 0 && !c.tSnd) { c.tSnd = true; sfx("chainTense", me === player ? 0.6 : 0.4); }   // 사슬 길이 80%를 넘으면 한 번 장력음
+      if (q < 0.3) c.tSnd = false;
+      if (q > 0 && sep > 0) {   // 멀어지는 중일 때만 장력
+        const k = 1 - 0.55 * q * q; tense(c.f, k); drag(c.f, q, ux, uy);
+        if (!c.wall) { tense(me, k); drag(me, q, -ux, -uy); }
+      }
+    }
+    if (snapped.length) {
+      this.chains = this.chains.filter(c => !snapped.includes(c));
+      const rel = b => { const v = Math.hypot(b.vx, b.vy) || 1, m = SPEED * 0.85; if (v < m) { b.vx *= m / v; b.vy *= m / v; } };   // 끊어지는 순간 장력이 풀리며 속도 회복
+      for (const c of snapped) { rel(c.f); if (!c.wall) rel(me); this.snap(me, c); }
+    }
+  }
+  draw(me) {
+    for (const c of this.chains) {
+      const e = this.end(me, c), f = c.f, dx = f.x - e.x, dy = f.y - e.y, L = Math.hypot(dx, dy) || 1, k = Math.min(1, L / this.curLen());
+      const col = k > 0.8 ? `rgb(255,${Math.round(200 - 300 * (k - 0.8))},${Math.round(200 - 400 * (k - 0.8))})` : "#c3cbdb";   // 끊어지기 직전엔 붉게
+      const ux = dx / L, uy = dy / L, step = 11, n = Math.floor(L / step), ang = Math.atan2(dy, dx), jit = (c.q || 0) * (c.q || 0) * 2.2;   // 팽팽할수록 사슬이 떨림
+      ctx.save(); ctx.lineWidth = 2.4 + (c.q || 0) * 1.2; ctx.strokeStyle = col;
+      if ((c.q || 0) > 0.3) { ctx.shadowColor = "rgba(255,120,120,0.8)"; ctx.shadowBlur = 8 * c.q; }
+      for (let i = 0; i < n; i++) {   // 사슬 고리 (가로·세로 번갈아)
+        const w = Math.sin(clock * 60 + i * 1.7) * jit, x = e.x + ux * (i + 0.5) * step - uy * w, y = e.y + uy * (i + 0.5) * step + ux * w;
+        ctx.beginPath(); ctx.ellipse(x, y, 6.2, i % 2 ? 1.6 : 3.4, ang, 0, 7); ctx.stroke();
+      }
+      ctx.restore();
+      if (c.wall) { ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, 7); ctx.fillStyle = "#5b6475"; ctx.fill(); ctx.beginPath(); ctx.arc(e.x, e.y, 2.5, 0, 7); ctx.fillStyle = "#dfe5ef"; ctx.fill(); }   // 벽 고정 쐐기
+    }
+  }
+  info() { return `피해 ${this.base + this.bonus} · 사슬 ${this.own()}/${this.max} · 길이 ${Math.round(this.curLen())}`; }
+}
 class Orb {
   constructor(up) {
-    const n = id => nUp(up, id);
-    this.name = "구슬"; this.fxColor = "#5ad1ff"; this.orbs = []; this.R = 9 * (1 + 0.2 * n("o_size")); this.ehit = n("o_ehit") > 0;
+    const n = id => nUp(up, id); this.n = n;
+    this.name = "구슬"; this.fxColor = "#5ad1ff"; this.orbs = []; this.R = 9 * (1 + 0.15 * n("o_size"));
     this.max = 1 + n("o_max"); this.life = Infinity; this.initDmg = 4 + n("o_dmg");
-    this.iSpd = 1 + 0.2 * n("o_ispd"); this.cSpd = 0.04 * n("o_spd");
-    this.heal = n("o_heal"); this.toFoe = n("o_wall") > 0; this.crit = n("o_crit") > 0;
+    this.iSpd = 1 + 0.08 * n("o_ispd"); this.cSpd = 0.008 * n("o_spd"); this.t = 0;
+    this.toFoe = n("o_wall") > 0;
   }
+  rad(o) {
+    const swell = this.n("o_swell") ? 0.3 * Math.min(1, this.t / 12) : 0;   // 일반: 전투 시작 후 12초 동안 점차 커져 +30%
+    return this.R * (1 + swell) * (this.n("o_grow") ? 1 + Math.min(0.8, 0.02 * o.dmg) : 1);   // 견고: 피해량 1당 크기 +2% (최대 +80%)
+  }
+  hitDmg(o) { if (!this.n("o_speeddmg")) return o.dmg; const v = Math.hypot(o.vx, o.vy); return Math.floor(o.dmg * Math.max(1, v / (o.sp0 || v || 1))); }   // 걸작: 처음 속도보다 빠른 만큼 피해 증가 (내림)
+  grow(me, o) {   // '성장': 그 구슬의 피해량이 전투 동안 영구 증가
+    const add = this.n("o_double") ? 2 : 1;   // 걸작: 1 대신 2
+    let k = 1; for (let i = 0; i < this.n("o_chain"); i++) if (Math.random() < 0.25) k++;   // 견고: 25% 확률로 한 번 더
+    o.dmg += add * k;
+    fx({ k: "ring", x: o.x, y: o.y, r0: 4, r1: 22, life: 0.3, color: "#ffd166", w: 3, a: 0.9 });
+  }
+  speedUp(o, f) { const d = Math.hypot(o.vx, o.vy) || 1, k = Math.min(1 + f, ORB_MAX_SPEED / d); o.vx *= k; o.vy *= k; o.sp *= k; }
   onWall() {}
   near(me, t, m) { return this.orbs.some(o => Math.hypot(o.x - t.x, o.y - t.y) < t.r + m); }
-  fire(me) {
+  fire(me, from) {   // from: 분열 (걸작) — 같은 피해량의 임시 구슬
     const a = Math.random() * 6.2832, sp = Math.min(ORB_MAX_SPEED, (Math.hypot(me.vx, me.vy) || SPEED) * 1.2 * this.iSpd);
-    this.orbs.push({ x: me.x, y: me.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg: this.initDmg, t: this.life, sp, sp0: sp, bt: 0, rs: 0, out: false, tr: [], col: me.color });
+    const o = { x: me.x, y: me.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg: this.initDmg, t: this.life, sp, sp0: sp, bt: 0, rs: 0, out: false, tr: [], col: me.color };
+    if (from) { Object.assign(o, { x: from.x, y: from.y, dmg: from.dmg, t: 3, temp: true, out: true }); }
+    this.orbs.push(o);
     sfx("bowShot", me === player ? 0.5 : 0.35);
   }
-  bump(me, o) {   // 어딘가에 충돌: 강화 효과 적용
-    if (this.crit && Math.random() < 0.08) o.dmg += 1;
-    if (this.cSpd) { const d = Math.hypot(o.vx, o.vy) || 1, k = Math.min(1 + this.cSpd, ORB_MAX_SPEED / d); o.vx *= k; o.vy *= k; o.sp *= k; }   // 속도 상한 적용
+  bump(me, o) {   // '튕김': 강화 효과 적용
+    if (this.cSpd) this.speedUp(o, this.cSpd);   // 조잡: 튕길 때마다 속도 +0.8% (상한까지)
     fx({ k: "ring", x: o.x, y: o.y, r0: 2, r1: 14, life: 0.18, color: o.col, w: 2.5, a: 0.8 });
   }
   update(me, foes, dt) {
     const live = foes.filter(f => f.hp > 0);
-    if (this.orbs.length < this.max && me.hp > 0) this.fire(me);
+    this.t += dt;
+    if (this.orbs.filter(o => !o.temp).length < this.max && me.hp > 0) this.fire(me);
     if (me.relics.includes("resonance")) {   // 공명하는 구슬: 구슬끼리 부딪히면 튕기며 속도 +8% (최대 +60%)
       for (let i = 0; i < this.orbs.length; i++) for (let j = i + 1; j < this.orbs.length; j++) {
         const a = this.orbs[i], b = this.orbs[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
-        if (d >= this.R * 2 || !a.out || !b.out) continue;   // 발사 직후 겹침 제외
+        const rr2 = this.rad(a) + this.rad(b); if (d >= rr2 || !a.out || !b.out) continue;   // 발사 직후 겹침 제외
         const nx = dx / d, ny = dy / d, va = a.vx * nx + a.vy * ny, vb = b.vx * nx + b.vy * ny;
         if (va - vb > 0) { a.vx += (vb - va) * nx; a.vy += (vb - va) * ny; b.vx += (va - vb) * nx; b.vy += (va - vb) * ny; }
-        const push = (this.R * 2 - d) / 2 + 0.5; a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
+        const push = (rr2 - d) / 2 + 0.5; a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
         for (const o of [a, b]) {
           const cur = Math.hypot(o.vx, o.vy) || 1; o.sp = cur;
           const room = Math.max(0, o.sp0 * 1.6 - cur), add = Math.min(o.sp0 * 0.08, room), k = Math.min((cur + add) / cur, ORB_MAX_SPEED / cur);
@@ -1026,19 +1158,21 @@ class Orb {
         }
       }
     }
+    const spawn = [];
     this.orbs = this.orbs.filter(o => {
       if (o.bt > 0) { o.bt -= dt; if (o.bt <= 0) { const k = o.bk || 2; o.vx /= k; o.vy /= k; o.sp /= k; } }   // 구슬 치기: 부스트 종료
       o.t -= dt; if (o.t <= 0) { fx({ k: "ring", x: o.x, y: o.y, r0: 4, r1: 18, life: 0.22, color: o.col, w: 2, a: 0.6 }); return false; }
       o.x += o.vx * dt; o.y += o.vy * dt;
       o.tr.push(o.x, o.y); if (o.tr.length > 12) o.tr.splice(0, 2);
-      const R = this.R;
+      const R = this.rad(o);
       let wall = false;
       if (o.x < R) { o.x = R; o.vx = Math.abs(o.vx); wall = true; } else if (o.x > W - R) { o.x = W - R; o.vx = -Math.abs(o.vx); wall = true; }
       if (o.y < R) { o.y = R; o.vy = Math.abs(o.vy); wall = true; } else if (o.y > H - R) { o.y = H - R; o.vy = -Math.abs(o.vy); wall = true; }
       if (wall) {
         sfx("arrowBounce", me === player ? 0.5 : 0.35);
         this.bump(me, o);
-        if (this.toFoe && Math.random() < 0.08) {   // 8% 확률로 적 방향
+        for (let i = 0; i < this.n("o_wgrow"); i++) if (Math.random() < 0.03) this.grow(me, o);   // 조잡: 벽 튕김 시 3% 확률로 '성장'
+        if (this.toFoe && Math.random() < 0.2) {   // 견고: 20% 확률로 적 방향
           const t = nearest(o, live);
           if (t) { const a = Math.atan2(t.y - o.y, t.x - o.x), v = Math.hypot(o.vx, o.vy); o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v; }
         }
@@ -1059,14 +1193,28 @@ class Orb {
         return true;
       };
       if (!o.out && Math.hypot(o.x - me.x, o.y - me.y) > me.r + R) o.out = true;   // 발사 직후 내 몸에서는 반사 안 함
-      for (const f of live) bounce(f, () => { const up = this.ehit && Math.random() < 0.2; if (up) o.dmg += 1; hitFrom = o; const ok = gdamage(f, o.dmg, me); hitFrom = null; if (!ok && up) o.dmg -= 1; return ok; });
-      if (o.out && me.hp > 0 && bounce(me, () => { if (this.heal) me.hp = Math.min(me.maxHp, me.hp + this.heal); }) && me.relics.includes("orbstrike")) {   // 구슬 치기: 적 방향으로 튕기고 1초간 속도 +40%
+      for (const f of live) bounce(f, () => {
+        hitFrom = o; const ok = gdamage(f, this.hitDmg(o), me); hitFrom = null;
+        if (ok) {
+          for (let i = 0; i < this.n("o_ehit"); i++) if (Math.random() < 0.1) this.grow(me, o);   // 일반: 적에게 튕김 시 10% 확률로 '성장'
+          if (this.n("o_slow")) { f.slowT = 0.5; f.slowK = 0.8; }   // 조잡: 맞은 적 0.5초 동안 이동 속도 -20%
+        }
+        return ok;
+      });
+      const recv = o.out && me.hp > 0 && bounce(me, () => {   // '받아치기'
+        for (let i = 0; i < this.n("o_heal"); i++) if (Math.random() < 0.5 && me.hp < me.maxHp) { me.hp += 1; spawnHeal(me, 1); }   // 일반: 50% 확률로 체력 1 회복
+        for (let i = 0; i < this.n("o_rgrow"); i++) if (Math.random() < 0.3) this.grow(me, o);   // 일반: 30% 확률로 '성장'
+        if (this.n("o_rspd")) this.speedUp(o, 0.05 * this.n("o_rspd"));   // 조잡: 받아치기 시 속도 +5%
+        if (this.n("o_split") && !o.temp && this.orbs.filter(q => q.temp).length + spawn.length < 3) { spawn.push(o); masterProc(me, "split"); }   // 걸작: 분열 (갱신 후 추가)
+      });
+      if (recv && me.relics.includes("orbstrike")) {   // 구슬 치기: 적 방향으로 튕기고 1초간 속도 +40%
         const t = nearest(o, live), v = Math.hypot(o.vx, o.vy) || 1;
         if (t) { const a = Math.atan2(t.y - o.y, t.x - o.x); o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v; }
         if (!(o.bt > 0)) { const k = Math.min(2, ORB_MAX_SPEED / v); o.vx *= k; o.vy *= k; o.sp *= k; o.bt = 1; o.bk = k; }
       }
       return true;
     });
+    for (const src of spawn) this.fire(me, src);
   }
   draw(me) {
     for (const o of this.orbs) {
@@ -1074,16 +1222,18 @@ class Orb {
         ctx.lineWidth = 6; ctx.lineCap = "round"; ctx.strokeStyle = alpha(o.col, 0.3);
         ctx.beginPath(); ctx.moveTo(o.tr[0], o.tr[1]); for (let i = 2; i < o.tr.length; i += 2) ctx.lineTo(o.tr[i], o.tr[i + 1]); ctx.stroke();
       }
-      const blink = o.t < 1 && Math.floor(clock * 12) % 2 === 0;
-      ctx.beginPath(); ctx.arc(o.x + 1.5, o.y + 3, this.R, 0, 7); ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.fill();
-      ctx.beginPath(); ctx.arc(o.x, o.y, this.R, 0, 7); ctx.fillStyle = blink ? shade(o.col, 0.6) : o.col; ctx.fill();
+      const blink = o.t < 1 && Math.floor(clock * 12) % 2 === 0, R = this.rad(o);
+      ctx.save(); if (o.temp) ctx.globalAlpha = 0.75;   // 분열한 임시 구슬은 반투명
+      ctx.beginPath(); ctx.arc(o.x + 1.5, o.y + 3, R, 0, 7); ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.fill();
+      ctx.beginPath(); ctx.arc(o.x, o.y, R, 0, 7); ctx.fillStyle = blink ? shade(o.col, 0.6) : o.col; ctx.fill();
       ctx.lineWidth = 2.5; ctx.strokeStyle = "#ffffff"; ctx.stroke();   // 주인 공 색(피아 식별) + 흰 테두리
       const t = String(o.dmg);
       ctx.fillStyle = blink ? shade(o.col, -0.5) : "#ffffff"; ctx.font = `800 ${t.length > 2 ? 8 : t.length > 1 ? 10 : 12}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(t, o.x, o.y + 0.5);
+      ctx.restore();
     }
   }
-  info() { return `구슬 ${this.orbs.length}/${this.max}` + (this.orbs[0] ? ` · 피해 ${this.orbs[0].dmg}` : ` · 초기 피해 ${this.initDmg}`); }
+  info() { return `구슬 ${this.orbs.filter(o => !o.temp).length}/${this.max}` + (this.orbs[0] ? ` · 피해 ${this.orbs[0].dmg}` : ` · 초기 피해 ${this.initDmg}`); }
 }
 // 방패: 몸 주위를 도는 호가 공격이 들어오는 방향을 막고, 막은 피해의 일부를 공격한 쪽에 되돌려줌
 const SH_DUR = 9, SH_BREAK = 4, SH_HITCD = 0.5;   // 방패 기본 내구도(막을 수 있는 피해량) / 파괴 후 복구 시간(초)
@@ -1525,7 +1675,10 @@ const BREL = {   // 보스 고유 유물 (유물 도감에는 없음, 보스 도
 };
 const relName = k => RELICS[k] || (BREL[k] || [k])[0], relDesc = k => RDESC[k] || (BREL[k] || ["", ""])[1];
 const PW = 7;   // 플레이어가 쓸 수 있는 무기 수 (7번부터는 보스 전용)
-const WEAPONS = [makeDagger, makeGreatsword, up => new Thread(up), up => new Bow(up), up => new Thorn(up), up => new Orb(up), up => new Shield(up), () => new FallenAngel(), () => new Stick()];
+const HIDDEN_W = [6];   // 숨겨 둔 무기 (방패: 재설계 전까지 선택·등장 안 함, 코드는 유지)
+const PLAY_W = [0, 1, 2, 3, 4, 5, 6, 9].filter(i => !HIDDEN_W.includes(i));   // 9: 사슬
+const HIDDEN_RELICS = ["shieldface", "riposte"];   // 숨긴 무기 전용 유물
+const WEAPONS = [makeDagger, makeGreatsword, up => new Thread(up), up => new Bow(up), up => new Thorn(up), up => new Orb(up), up => new Shield(up), () => new FallenAngel(), () => new Stick(), up => new Chain(up)];
 
 const GRADE = [{ name: "조잡", col: "#a3abbd" }, { name: "일반", col: "#f4f6fb" }, { name: "견고", col: "#ffd166" }, { name: "걸작", col: "#ff5d5d" }];
 const GRADE_W = [40, 30, 20, 10], GRADE_COST = [50, 100, 150, 250];
@@ -1628,15 +1781,43 @@ UPG[4] = [
   { g: 3, id: "th_mult", name: "'파고들기' 피해 1.5배 (중첩 불가)", once: true },
   { g: 3, id: "th_instant", name: "'가시'를 밟은 적은 그 즉시 '파고들기' 발동 (중첩 불가)", once: true }];
 UPG[5] = [
-  { id: "o_spd", name: "구슬이 충돌할 때마다 구슬의 속도 +4%", cost: 50 },
-  { id: "o_heal", name: "구슬이 나에게 닿을 때 체력 1 회복", cost: 100 },
-  { id: "o_ispd", name: "구슬의 초기 속도 +20%", cost: 80 },
-  { id: "o_dmg", name: "구슬의 초기 피해량 +1", cost: 80 },
-  { id: "o_wall", name: "구슬이 벽에 충돌할 때 8% 확률로 적 방향으로 튕김 (중첩 불가)", cost: 100, once: true },
-  { id: "o_crit", name: "구슬이 충돌할 때 8% 확률로 피해량 1 증가 (중첩 불가)", cost: 150, once: true },
-  { id: "o_max", name: "구슬 최대 개수 +1", cost: 200 },
-  { id: "o_size", name: "구슬의 크기 +20%", cost: 30 },
-  { id: "o_ehit", name: "구슬이 적에게 충돌할 때 20% 확률로 피해량 +1 (중첩 불가)", cost: 100, once: true }];
+  { g: 0, id: "o_size", name: "'구슬' 크기 +15%" },
+  { g: 0, id: "o_ispd", name: "'구슬'의 처음 속도 +8%" },
+  { g: 0, id: "o_wgrow", name: "벽에 '튕김' 시 3% 확률로 '성장'" },
+  { g: 0, id: "o_rspd", name: "'받아치기' 시 '구슬' 속도 +5%" },
+  { g: 0, id: "o_spd", name: "'튕김' 시 '구슬' 속도 +0.8%" },
+  { g: 0, id: "o_slow", name: "'구슬'에 맞은 적은 0.5초 동안 이동 속도 -20%" },
+  { g: 1, id: "o_dmg", name: "'구슬'의 초기 피해량 +1" },
+  { g: 1, id: "o_ehit", name: "적에게 '튕김' 시 10% 확률로 '성장'" },
+  { g: 1, id: "o_rgrow", name: "'받아치기' 시 30% 확률로 '성장'" },
+  { g: 1, id: "o_swell", name: "전투 시작 후 12초 동안 점차 커져 '구슬' 크기 +30% (중첩 불가)", once: true },
+  { g: 1, id: "o_heal", name: "'받아치기' 시 50% 확률로 체력 1 회복" },
+  { g: 2, id: "o_max", name: "최대 '구슬' 개수 +1" },
+  { g: 2, id: "o_chain", name: "'성장' 시 25% 확률로 한 번 더 '성장'" },
+  { g: 2, id: "o_wall", name: "벽에 '튕김' 시 20% 확률로 가장 가까운 적 방향으로 튕김 (중첩 불가)", once: true },
+  { g: 2, id: "o_grow", name: "'구슬'의 피해량 1당 '구슬' 크기 +2% (최대 +80%, 중첩 불가)", once: true },
+  { g: 3, id: "o_double", name: "'성장' 시 피해량이 1 대신 2 증가 (중첩 불가)", once: true },
+  { g: 3, id: "o_split", name: "'받아치기' 시 같은 피해량의 '구슬' 1개를 추가로 발사, 3초 뒤 사라짐 (최대 개수 무시, 동시에 최대 3개, 중첩 불가)", once: true },
+  { g: 3, id: "o_speeddmg", name: "'구슬' 속도가 처음 속도보다 빠른 만큼 피해량 증가 (내림, 중첩 불가)", once: true }];
+UPG[9] = [
+  { g: 0, id: "c_len", name: "'사슬 길이' -8%" },
+  { g: 0, id: "c_aspd", name: "'부착' 시 0.5초 동안 이동 속도 +15%" },
+  { g: 0, id: "c_bspd", name: "'뜯기' 시 1초 동안 이동 속도 +10%" },
+  { g: 0, id: "c_slow", name: "'사슬'이 '부착'된 적은 이동 속도 -10%" },
+  { g: 0, id: "c_hit", name: "'부착' 시 피해 1" },
+  { g: 0, id: "c_heal", name: "'뜯기' 시 10% 확률로 체력 1 회복" },
+  { g: 1, id: "c_dmg", name: "피해량 +1" },
+  { g: 1, id: "c_quick", name: "'부착' 후 1.5초 안에 '뜯기'하면 피해 +2" },
+  { g: 1, id: "c_grow", name: "'뜯기'로 증가한 피해량이 5 이상이면 '사슬 길이' -15% (중첩 불가)", once: true },
+  { g: 1, id: "c_rehit", name: "'사슬'이 '부착'된 적과 다시 충돌하면 피해 2" },
+  { g: 1, id: "c_vuln", name: "'뜯기'된 적은 1초 동안 받는 피해 +20% (중첩 불가)", once: true },
+  { g: 2, id: "c_max", name: "최대 '사슬' 개수 +1" },
+  { g: 2, id: "c_wall", name: "벽에 충돌하면 '부착'된 '사슬'이 그 벽면에 연결됨 (중첩 불가)", once: true },
+  { g: 2, id: "c_dot", name: "'사슬'이 '부착'된 적은 0.75초마다 피해 1" },
+  { g: 2, id: "c_time", name: "'부착'되어 있던 시간 0.4초당 '뜯기' 피해 +1 (최대 +5, 중첩 불가)", once: true },
+  { g: 3, id: "c_pull", name: "'뜯기' 시 그 적을 내 쪽으로 세게 끌어당김 (중첩 불가)", once: true },
+  { g: 3, id: "c_twice", name: "'뜯기'로 오르는 피해량이 +1 대신 +2 (중첩 불가)", once: true },
+  { g: 3, id: "c_big", name: "'뜯기' 피해 2배, 대신 '사슬 길이' +30% (중첩 불가)", once: true }];
 // 적 무기 강화: 골드 예산 안에서 살 수 있는 강화를 가능한 만큼 무작위로 구매 (할인 효과 없음)
 // 모든 강화의 원래 가격을 1.5배로 (플레이어·적 공통)
 UPG[6] = [
@@ -1677,6 +1858,17 @@ const randUp = (wi, budget) => {
   }
   return up;
 };
+const sharedUps = (wis, budget) => {   // 적 전체가 하나의 예산을 나눠 씀: 살 수 있는 적 중 무작위로 하나씩 강화 구매
+  const ups = wis.map(() => ({}));
+  for (;;) {
+    const can = wis.map((wi, i) => (UPG[wi] || []).filter(o => o.cost <= budget && !(o.once && ups[i][o.id]) && upReqOk(o, ups[i])));
+    const idx = can.map((l, i) => l.length ? i : -1).filter(i => i >= 0);
+    if (!idx.length) break;
+    const i = idx[Math.floor(Math.random() * idx.length)], o = pickGraded(can[i]);
+    budget -= o.cost; ups[i][o.id] = (ups[i][o.id] || 0) + 1;
+  }
+  return ups;
+};
 const pickOpts = () => {   // 칸마다 등급을 먼저 정하고 그 등급 안에서 고름 (중복 없음)
   const pool = (UPG[run.wi] || []).filter(o => !(o.once && run.up[o.id])), out = [];
   for (let i = 0; i < (run.relics.includes("anvil") ? 4 : 3); i++) { const o = pickGraded(pool.filter(x => !out.includes(x))); if (!o) break; out.push(o); }
@@ -1684,6 +1876,84 @@ const pickOpts = () => {   // 칸마다 등급을 먼저 정하고 그 등급 �
 };
 
 /* ---------- 공 ---------- */
+// 공의 균열: 체력 비율이 75% · 55% · 35% · 18% 아래로 내려갈 때마다 금이 하나씩 생기고, 더 낮아질수록 길게 뻗음
+const CRACK_AT = [0.75, 0.55, 0.35, 0.18];
+function makeCracks() {
+  const out = [], a0 = Math.random() * 6.283;
+  CRACK_AT.forEach((thr, i) => {
+    const a = a0 + i * 2.4 + (Math.random() - 0.5) * 0.8, pts = [[Math.cos(a) * 1.02, Math.sin(a) * 1.02]];
+    let ang = a + Math.PI + (Math.random() - 0.5) * 0.7, x = pts[0][0], y = pts[0][1];
+    for (let k = 0; k < 5; k++) { ang += (Math.random() - 0.5) * 1.0; const L = 0.13 + Math.random() * 0.07; x += Math.cos(ang) * L; y += Math.sin(ang) * L; pts.push([x, y]); }
+    const bi = 2 + Math.floor(Math.random() * 2), ba = ang + (Math.random() < 0.5 ? 1 : -1) * (0.7 + Math.random() * 0.5), br = [pts[bi]];   // 곁가지
+    let bx = pts[bi][0], by = pts[bi][1]; for (let k = 0; k < 2; k++) { bx += Math.cos(ba + (Math.random() - 0.5) * 0.6) * 0.12; by += Math.sin(ba + (Math.random() - 0.5) * 0.6) * 0.12; br.push([bx, by]); }
+    out.push({ thr, pts, br });
+  });
+  return out;
+}
+function drawCracks(b, x, y, r) {
+  const ratio = Math.max(0, b.hp / b.maxHp); if (ratio >= CRACK_AT[0]) return;
+  b.cracks = b.cracks || makeCracks();
+  const line = (pts, prog, w, colr, ox) => {
+    const n = (pts.length - 1) * Math.min(1, prog); if (n <= 0) return;
+    ctx.beginPath(); ctx.moveTo(x + pts[0][0] * r + ox, y + pts[0][1] * r + ox);
+    for (let i = 1; i <= Math.min(pts.length - 1, Math.ceil(n - 1e-9)); i++) { const t = Math.min(1, n - (i - 1)), p0 = pts[i - 1], p1 = pts[i]; ctx.lineTo(x + (p0[0] + (p1[0] - p0[0]) * t) * r + ox, y + (p0[1] + (p1[1] - p0[1]) * t) * r + ox); }
+    ctx.lineWidth = w; ctx.strokeStyle = colr; ctx.stroke();
+  };
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const c of b.cracks) {
+    if (ratio >= c.thr) continue;
+    const prog = Math.min(1, 0.45 + (c.thr - ratio) / 0.2 * 0.55), w = Math.max(1.5, r * 0.055);   // 생길 때 절반 길이, 더 깎이면 끝까지
+    line(c.pts, prog, w + 1, "rgba(255,255,255,0.22)", 1);   // 갈라진 면의 밝은 테두리
+    line(c.pts, prog, w, "rgba(15,18,28,0.68)", 0);
+    if (prog > 0.7) { line(c.br, (prog - 0.7) / 0.3, w * 0.8 + 1, "rgba(255,255,255,0.2)", 1); line(c.br, (prog - 0.7) / 0.3, w * 0.8, "rgba(15,18,28,0.62)", 0); }
+  }
+}
+// 무기 표식: 무기가 공 밖에 늘 보이지 않는 실 · 가시 · 구슬 · 사슬은 공 외형으로 무기를 알 수 있게 함
+function ballMark(b, wn, layer) {
+  const { x, y, r } = b, t = clock;
+  if (wn === "가시" && layer === "under") {   // 가시: 테두리에 돋은 뾰족한 가시 8개 (몸통 색)
+    ctx.fillStyle = shade(b.color, -0.3);
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.2; ctx.beginPath(); ctx.moveTo(x + Math.cos(a - 0.2) * r * 0.92, y + Math.sin(a - 0.2) * r * 0.92); ctx.lineTo(x + Math.cos(a) * (r + 9), y + Math.sin(a) * (r + 9)); ctx.lineTo(x + Math.cos(a + 0.2) * r * 0.92, y + Math.sin(a + 0.2) * r * 0.92); ctx.closePath(); ctx.fill(); }
+  } else if (wn === "실" && layer === "in") {   // 실: 몸통 안쪽을 한 바퀴 두른 바느질 땀 (홈질)
+    const R = r * 0.7, n = 16, seg = 6.283 / n;
+    ctx.save(); ctx.lineCap = "round";
+    for (const [w, c, o] of [[Math.max(2.4, r * 0.08), "rgba(0,0,0,0.18)", 1], [Math.max(1.8, r * 0.06), "rgba(255,255,255,0.78)", 0]]) {
+      ctx.lineWidth = w; ctx.strokeStyle = c;
+      for (let i = 0; i < n; i++) { const a0 = i * seg + 0.3; ctx.beginPath(); ctx.arc(x + o, y + o, R, a0, a0 + seg * 0.55); ctx.stroke(); }
+    }
+    ctx.restore();
+  } else if (wn === "실" && layer === "over") {   // 실: 테두리 밖으로 살랑이는 실 끝 한 가닥
+    const a = -0.75, sx = x + Math.cos(a) * r, sy = y + Math.sin(a) * r, ux = Math.cos(a), uy = Math.sin(a), sw = Math.sin(t * 3) * 3;
+    ctx.save(); ctx.lineCap = "round"; ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,255,255,0.85)";
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.bezierCurveTo(sx + ux * 6 - uy * (4 + sw), sy + uy * 6 + ux * (4 + sw), sx + ux * 10 + uy * (4 - sw), sy + uy * 10 - ux * (4 - sw), sx + ux * 15 - uy * sw, sy + uy * 15 + ux * sw); ctx.stroke();
+    ctx.restore();
+  } else if (wn === "구슬" && layer === "over") {   // 구슬: 공 둘레를 천천히 도는 작은 구슬 3개
+    for (let i = 0; i < 3; i++) { const a = t * 1.6 + i * 2.094; ctx.beginPath(); ctx.arc(x + Math.cos(a) * (r + 7), y + Math.sin(a) * (r + 7), 3.2, 0, 7); ctx.fillStyle = b.color; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.stroke(); }
+  } else if (wn === "사슬" && layer === "over") {   // 사슬: 공 아래쪽을 가로질러 감긴 사슬 (정면 고리 · 옆 고리가 맞물림, 입체 음영)
+    const off = r * 0.42, half = Math.sqrt(r * r - off * off) + 7, pitch = 11.5, n = Math.max(5, Math.round(half * 2 / pitch) | 1);
+    const P = u => [x - half + u * half * 2, y + off + Math.sin(u * Math.PI) * r * 0.13];   // 구의 곡면을 따라 아래로 휨
+    const stad = (w, h, keep) => { const rr2 = h / 2; if (!keep) ctx.beginPath(); ctx.moveTo(-w / 2 + rr2, -h / 2); ctx.lineTo(w / 2 - rr2, -h / 2); ctx.arc(w / 2 - rr2, 0, rr2, -Math.PI / 2, Math.PI / 2); ctx.lineTo(-w / 2 + rr2, h / 2); ctx.arc(-w / 2 + rr2, 0, rr2, Math.PI / 2, Math.PI * 1.5); ctx.closePath(); };
+    const links = [];
+    for (let i = 0; i < n; i++) { const u = i / (n - 1), [lx, ly] = P(u), [ax, ay] = P(Math.min(1, u + 0.02)), [bx, by] = P(Math.max(0, u - 0.02)); links.push({ lx, ly, ang: Math.atan2(ay - by, ax - bx), face: i % 2 === 0 }); }
+    ctx.save();
+    for (const L of links) { ctx.save(); ctx.translate(L.lx + 1.5, L.ly + 2.5); ctx.rotate(L.ang); stad(16, L.face ? 10 : 4.8); ctx.fillStyle = "rgba(0,0,0,0.28)"; ctx.fill(); ctx.restore(); }   // 그림자
+    const metal = (h) => { const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, "#f2f5fa"); g.addColorStop(0.45, "#b9c1ce"); g.addColorStop(1, "#6b7383"); return g; };
+    for (const pass of [true, false]) for (const L of links) {   // 정면 고리 먼저, 옆 고리를 위에 (맞물린 느낌)
+      if (L.face !== pass) continue;
+      ctx.save(); ctx.translate(L.lx, L.ly); ctx.rotate(L.ang);
+      if (L.face) {
+        stad(16, 10); ctx.save(); ctx.scale(0.56, 0.4); stad(16, 10, true); ctx.restore();   // 고리 + 가운데 구멍
+        ctx.fillStyle = metal(10); ctx.fill("evenodd"); ctx.lineWidth = 1.2; ctx.strokeStyle = "#2a2f3a"; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-4.5, -3.6); ctx.lineTo(3.8, -3.6); ctx.lineWidth = 1.2; ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.stroke();   // 윗면 반사
+      } else {
+        stad(16, 4.8); ctx.fillStyle = metal(4.8); ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = "#2a2f3a"; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-5.2, 0.2); ctx.lineTo(5.2, 0.2); ctx.lineWidth = 1; ctx.strokeStyle = "rgba(30,34,44,0.75)"; ctx.stroke();   // 옆에서 본 고리 틈
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+}
 class Ball {
   constructor(x, y, r, mass, color, label, hp, wi, lvl) {
     Object.assign(this, { x, y, r, mass, color, label, vx: 0, vy: 0, hp, maxHp: hp, flash: 0, sb: 0, relics: [], wi });
@@ -1705,10 +1975,13 @@ class Ball {
   draw() {
     this.weapon.draw(this);
     if (this.gone) return;   // 승천 중인 보스: 몸통은 무기 쪽에서 그림
-    const { x, y, r } = this, col = this.color;
+    const { x, y, r } = this, col = this.color, wn = this.weapon.name;
+    ballMark(this, wn, "under");   // 무기 표식 (몸통 뒤)
     ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = shade(col, -0.3); ctx.fill();   // 플랫 투톤 몸통
     ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.clip();
     ctx.beginPath(); ctx.arc(x - r * 0.1, y - r * 0.12, r * 0.94, 0, 7); ctx.fillStyle = col; ctx.fill();
+    ballMark(this, wn, "in");   // 무기 표식 (몸통 위)
+    if (!this.inf) drawCracks(this, x, y, r);   // 체력이 낮을수록 금이 감
     if (this.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${0.8 * this.flash / 0.12})`; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
     ctx.restore();
     const ratio = Math.max(0, this.hp / this.maxHp), rw = Math.max(3, r * 0.1), rad = r - rw / 2 - 3;   // 체력 고리
@@ -1727,6 +2000,7 @@ class Ball {
       const p = 0.5 + 0.5 * Math.sin(clock * 10);
       ctx.beginPath(); ctx.arc(x, y, r + 3, 0, 7); ctx.lineWidth = 2.5; ctx.strokeStyle = `rgba(255,95,95,${0.35 + 0.5 * p})`; ctx.stroke();
     }
+    ballMark(this, wn, "over");   // 무기 표식 (테두리 바깥)
     if (this.psn) { ctx.beginPath(); ctx.arc(x, y, r + 2, 0, 7); ctx.lineWidth = 3; ctx.strokeStyle = "rgba(110,220,120,0.75)"; ctx.stroke(); }   // 독
     if (this.inv > 0) {   // 무적 (방울·회피)
       ctx.beginPath(); ctx.arc(x, y, r + 7, 0, 7); ctx.fillStyle = "rgba(255,201,74,0.1)"; ctx.fill();
@@ -1799,9 +2073,13 @@ const RDESC = {
   breakthrough: "회피 사용 후 1초 동안 주는 피해 +20%", medkit: "무작위 위치에 구급 상자 생성, 먹으면 3 회복 (전투당 최대 3회)" };
 const relicText = rs => { const m = {}; rs.forEach(k => m[k] = (m[k] || 0) + 1); return Object.keys(m).map(k => RELICS[k] + (m[k] > 1 ? "×" + m[k] : "")).join(", ") || "없음"; };
 const TYPE = { normal: ["전투", "#5f78b8", "swords"], elite: ["정예", "#e0603f", "skull"], rest: ["정비", "#36b37e", "fire"], boss: ["보스", "#9b4dde", "crown"], event: ["미지", "#2f9fb3", "?"] };
-const WNAME = ["단검", "대검", "실", "활", "가시", "구슬", "방패", "타락 천사", "나무 막대기"];
+const WNAME = ["단검", "대검", "실", "활", "가시", "구슬", "방패", "타락 천사", "나무 막대기", "사슬"];
 // 무기 능력 요약 · 기본 스탯 · 능력 · 키워드 (개편된 무기부터)
 const WINFO = {
+  9: { sum: "충돌 시 부착하고, 떼어낼 때 마다 강력해지는 무기입니다.", stat: "피해량 1, 최대 '사슬' 1", ability: "충돌 시 '부착', 멀어지면 '뜯기'",
+    kw: [["사슬", "적과 나를 잇는 연결선"], ["부착", "충돌한 적에게 '사슬'을 검"], ["사슬 길이", "기본 350, 이 이상 벌어지면 '뜯기'"], ["뜯기", "피해량만큼 피해, 이후 피해량 +1"]] },
+  5: { sum: "공에서 튕겨 나간 구슬이 전장을 누비며 적을 두들기고, 부딪힐수록 단단해지는 무기입니다.", stat: "피해량 4, 최대 '구슬' 1개", ability: "'구슬'이 없으면 자동으로 발사, '구슬'은 사라지지 않고 계속 '튕김'",
+    kw: [["구슬", "공에서 발사되어 전장을 튕겨 다니는 투사체. 적에게 부딪히면 피해를 주고 사라지지 않음"], ["튕김", "'구슬'이 벽이나 공에 부딪힘"], ["받아치기", "'구슬'이 내 공에 닿아 튕김"], ["성장", "'구슬'의 피해량이 그 전투 동안 영구히 증가"]] },
   4: { sum: "가시를 깔아 적에게 박아 넣고, 벽에 부딪힐 때마다 파고들게 만드는 무기입니다.", stat: "피해량 2, 최대 '가시' 1개", ability: "벽에 충돌 시 '가시' 설치, '가시'를 밟은 적에게 '박힌 가시' 부여",
     kw: [["가시", "벽에 충돌한 자리에 '설치'되는 함정. 적이 밟으면 사라지며 피해를 주고 '박힌 가시'를 부여"], ["설치", "벽에 충돌 시 그 자리에 '가시'를 생성 (최대 개수 미만일 때)"], ["박힌 가시", "적에게 쌓이는 스택. 5초마다 1개씩 줄어듦"], ["파고들기", "'박힌 가시'가 있는 적이 벽에 충돌하면, '박힌 가시' 개수만큼 피해 (방패로 막을 수 없음)"]] },
   2: { sum: "벽에 실을 걸어 공의 움직임으로 적을 베어내는, 궤적을 그리는 무기입니다.", stat: "피해량 2, 최대 '실' 3개, '내구도' 1", ability: "벽에 충돌 시 '실' 설치",
@@ -1814,6 +2092,7 @@ const WINFO = {
     kw: [["가속", "회전 속도 +0.5/s"], ["근접 단검", "공 주위를 회전하며 공격하는 '단검'"], ["투척 단검", "'투척'으로 생성된 투사체, 피해량 1, 이동 속도에 비례하여 속도 증가"], ["단검", "'근접 단검' 그리고 '투척 단검'을 칭함"], ["투척", "강화 효과로 발동, '투척 단검'을 무작위 적에게 발사함"]] },
 };
 const WDESC = ["빠르게 회전하고, 피해를 줄 때마다 더 빨라진다", "피해를 줄 때마다 피해량이 오른다", "벽에 부딪히면 실을 설치한다", "벽에 부딪히며 화살을 얻고 쏜다", "벽에 부딪히면 가시를 설치하고, 밟은 적에게 박힌 가시를 부여한다", "구슬을 무작위 방향으로 쏘아 보낸다. 적이 구슬에 닿으면 피해를 입는다", "몸 주위를 도는 방패로 공격을 막고, 막은 피해의 일부를 되돌려준다"];
+WDESC[9] = "충돌한 적에게 사슬을 걸고, 멀어지며 뜯어낸다";
 let prevCv = null, prevCtx = null; try { prevCv = document.createElement("canvas"); prevCtx = prevCv.getContext("2d"); prevCv.width = canvas.width; prevCv.height = canvas.height; } catch (e) { prevCv = prevCtx = null; }
 let lastScene = null, trans = null; const TRANS_DUR = 0.65;
 let scene = "menu", run = null, sel = 0, msg = "", bt = null, btns = [], player;
@@ -1829,7 +2108,7 @@ const ascName = n => n > 10 ? `10+${n - 10}` : String(n);
 const ASC_DESC = ["아무 고난이 없습니다.", "시작 골드가 50% 감소합니다.", "나의 체력이 20% 감소한 상태에서 시작합니다.", "적의 체력이 10% 증가합니다.",
   "휴식으로 얻는 회복량이 20% 감소합니다.", "새 층에 도달했을 때 회복량이 20% 감소합니다.", "적의 강화 예산이 10% 증가합니다.",
   "정예 노드가 더 자주 등장합니다. (원래보다 2~3개 더)", "정예 적이 '작은 천사' 유물을 얻습니다.", "5층의 모든 적의 체력이 20% 증가합니다.", "5층의 보스가 유물을 2개 더 얻습니다.",
-  "각 층의 보스가 입히는 피해량이 20% 증가합니다.", "모든 층의 정예 적이 유물을 얻습니다. (층수 × 1개)", "1층의 일반 적들이 강화 자금을 200 얻습니다.",
+  "각 층의 보스가 입히는 피해량이 20% 증가합니다.", "모든 층의 정예 적이 유물을 얻습니다. (층수 × 1개)", "1층의 일반 적들이 강화 자금을 150 얻습니다.",
   "전투 시작 후 모든 적이 3초 동안 무적을 받습니다.", "일반 적이 유물 '충격 지뢰'를 얻습니다."];
 const ascHas = n => !!run && run.asc >= n;   // 승천 효과는 단계가 오를수록 누적
 // 적 체력 (승천·무한 공통): 1~5층은 표, 6층부터(무한 모드)는 5층 값 + 계수 × (F-5)²
@@ -1840,10 +2119,12 @@ const enemyHp = (type, f) => {
   return Math.round(base * (1 + (ascHas(3) ? 0.1 : 0) + (ascHas(9) && f === 5 ? 0.2 : 0)));   // 승천 3: +10%, 승천 9: 5층 +20% (합산)
 };
 // 적 강화 예산: 1~5층은 공식, 6층부터(무한 모드)는 5층 값 × BUDGET_EXP^(층-5) (기하급수)
-const BUDGET_FN = { normal: f => (f - 1) * 200, elite: f => f * 250, arena: f => f * 300, bet: f => f * 250 };
+const BUDGET_FN = { normal: f => (f - 1) * 150, elite: f => 100 + 150 * f, arena: f => f * 300, bet: f => f * 250 };
 const BUDGET_EXP = 1.5;
+const normalN = f => f >= 6 ? 3 : [1, 1, 1, 2, 2][f - 1];   // 일반 전투 적 수: 1~5층 1/1/1/2/2, 6층부터 3
 const enemyBudget = (type, f) => {
-  if (type === "normal" && f === 1 && ascHas(13)) return 200;   // 승천 13: 1층 일반 적도 강화
+  if (type === "normal" && f === 1 && ascHas(13)) return 150;   // 승천 13: 1층 일반 적도 강화
+  if (type === "elite" && f === 1) return 0;   // 1층 정예는 강화 없음 (플레이어가 아직 강화가 없는 시점)
   return Math.round(f <= 5 ? BUDGET_FN[type](f) : BUDGET_FN[type](5) * Math.pow(BUDGET_EXP, f - 5));
 };
 const inRunScene = () => ["map", "battle", "rest", "reward", "over", "event", "shop", "bet"].includes(scene);
@@ -1851,8 +2132,8 @@ function recordBest() { if (run && run.mode === "endless" && (bestFloor[run.wi] 
 const seenBoss = load("bb_bosses", {});   // 만난 보스: { id: 만난 최고 층 } (보스 도감에서 그 층까지 고유 유물 공개)
 function seeBoss(id, fl) { if ((seenBoss[id] || 0) < fl) { seenBoss[id] = fl; store("bb_bosses", seenBoss); } }
 function seeRelics(list) { let ch = false; for (const k of list) if (!seenRelics[k]) { seenRelics[k] = 1; ch = true; } if (ch) store("bb_relics", seenRelics); }
-let threadOpen = false, thornOpen = false, orbOpen = false, rewardRelic = null, rewardExtra = "", rewardChoice = null, rewardTitle = "", rewardLose = false, shieldOpen = false;
-try { threadOpen = localStorage.getItem("bb_thread") === "1"; thornOpen = localStorage.getItem("bb_thorn") === "1"; orbOpen = localStorage.getItem("bb_orb") === "1"; shieldOpen = localStorage.getItem("bb_shield") === "1"; } catch (e) {}
+let threadOpen = false, thornOpen = false, orbOpen = false, chainOpen = false, rewardRelic = null, rewardExtra = "", rewardChoice = null, rewardTitle = "", rewardLose = false, shieldOpen = false;
+try { chainOpen = localStorage.getItem("bb_chain") === "1"; threadOpen = localStorage.getItem("bb_thread") === "1"; thornOpen = localStorage.getItem("bb_thorn") === "1"; orbOpen = localStorage.getItem("bb_orb") === "1"; shieldOpen = localStorage.getItem("bb_shield") === "1"; } catch (e) {}
 if (Object.values(ascUnlock).some(v => v >= 2)) shieldOpen = true;   // 승천 1 클리어 기록이 있으면 방패 해금
 const randRelic = () => { const k = Object.keys(RELICS).filter(x => RWEAP[x] === undefined && x !== "victor" && !EVENT_ONLY.includes(x)); return k[Math.floor(Math.random() * k.length)]; };
 const PLAYER_ONLY = ["elderNote", "fairy", "fairy2", "jerky", "hat", "potato", "lens", "psycho", "cursedorb", "guide", "coin", "stone", "notebook", "breakthrough", "firstaid", "anvil", "dodgechain", "predator", "luckycharm"];   // 전투 밖(골드·정비소·전투 종료)·회피 유물: 적에게는 나오지 않음
@@ -1884,8 +2165,8 @@ const C = {
 for (const k in RWEAP) RDESC[k] = `[${WNAME[RWEAP[k]]} 전용] ` + RDESC[k];
 for (const k of ARENA_ONLY) RDESC[k] = "[투기장 고유] " + RDESC[k];
 for (const k of EVENT_ONLY) RDESC[k] = `[${EV_TAG[k]} 고유] ` + RDESC[k];
-const WICON = ["dagger", "greatsword", "thread", "bow", "thorn", "orb", "shield", "feather", "stick"];
-const WCOL = ["#e8eef8", "#ffd166", "#c9b0ff", "#7bd88f", "#b88cff", "#5ad1ff", "#ff9f6b", "#c7a6ff", "#c89a5b"];
+const WICON = ["dagger", "greatsword", "thread", "bow", "thorn", "orb", "shield", "feather", "stick", "chain"];
+const WCOL = ["#e8eef8", "#ffd166", "#c9b0ff", "#7bd88f", "#b88cff", "#5ad1ff", "#ff9f6b", "#c7a6ff", "#c89a5b", "#c3cbdb"];
 let clock = 0;
 const mouse = { x: -1, y: -1 };
 const hov = (x, y, w, h) => mouse.x >= x && mouse.x <= x + w && mouse.y >= y && mouse.y <= y + h;
@@ -2006,6 +2287,10 @@ function drawIcon(name, x, y, s, col) {
   const sword = () => { P([[-6.1, 3.9], [4.9, -7.1], [9.5, -9.5], [7.1, -4.9], [-3.9, 6.1]]); ctx.fill(); L(-8.5, 1.5, -1.5, 8.5, 2.6); L(-5, 5, -9, 9, 2.6); };
   switch (name) {
     case "swords": sword(); ctx.scale(-1, 1); sword(); break;
+    case "chain":   // 사슬 고리 두 개
+      ctx.lineWidth = 3.2; ctx.save(); ctx.rotate(-0.78);
+      ctx.beginPath(); ctx.ellipse(-4.6, 0, 6.4, 3.8, 0, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.ellipse(4.6, 0, 6.4, 3.8, 0, 0, 7); ctx.stroke();
+      ctx.restore(); break;
     case "stick":
       ctx.rotate(0.78); ctx.fillStyle = col; rr(-2.2, -12, 4.4, 24, 2.2); ctx.fill();
       ctx.fillStyle = "rgba(0,0,0,0.3)"; O(0, -3, 1.6); ctx.fill(); O(0, 5, 1.3); ctx.fill(); break;
@@ -2494,7 +2779,7 @@ function enter(n) {
   n.done = true; run.pos = { r: n.r, c: n.c }; run.nodes = (run.nodes || 0) + 1; (run.nodeT || (run.nodeT = {}))[n.t] = (run.nodeT[n.t] || 0) + 1;   // 돌파한 노드 수 (종류별)
   nodeKey = hsh(run.seed, run.floor, run.nodes, n.r, n.c); evN = 0; reseed("enter"); simAcc = 0;   // 노드 시드 고정
   const f = run.floor;
-  if (n.t === "normal") startBattle({ n: f, hp: enemyHp("normal", f), wis: [0, 1, 3], gold: goldFor(f), budget: enemyBudget("normal", f) });
+  if (n.t === "normal") startBattle({ n: normalN(f), hp: enemyHp("normal", f), wis: [0, 1, 3], gold: goldFor(f), budget: enemyBudget("normal", f), shared: true });
   else if (n.t === "elite") startBattle({ n: 1, hp: enemyHp("elite", f), wis: [0, 1, 2, 3, 4, 5], gold: goldFor(f) * 2, relic: true, budget: enemyBudget("elite", f), color: "#8b1a1a", hud: "#e0605a", label: "ELITE" });
   else if (n.t === "boss") startBattle(bossCfg(f));
   else if (n.t === "event") startEvent();
@@ -2594,17 +2879,36 @@ function spawnDmg(t, n) {
   });
 }
 // 걸작 강화 발동 연출: 붉은 섬광 · 이중 고리 · 불꽃 · 문구 (발동 순간을 확실히 알 수 있게)
-function masterProc(me, text) {
+function masterProc(me, kind) {   // 걸작 발동: 공통은 작은 붉은 고리 + 효과음, 나머지는 걸작 효과에 맞춘 연출
   if (!bt || !bt.vfx) return;
+  fx({ k: "ring", x: me.x, y: me.y, r0: me.r, r1: me.r + 26, life: 0.4, color: GRADE[3].col, w: 3, a: 0.8 });
+  shake = Math.max(shake, 2); sfx("masterwork", me === player ? 0.55 : 0.35);
+  (bt.mfx = bt.mfx || []).push({ b: me, t: 0, kind, a0: Math.random() * 6.283 });
+}
+const MFX_DUR = { spin: 0.8, arrow: 0.75, split: 0.5, pull: 0.45 };
+function drawMasterFx() {
+  if (!bt.mfx || !bt.mfx.length) return;
   const col = GRADE[3].col;
-  fx({ k: "flash", x: me.x, y: me.y, r: me.r * 1.3, life: 0.25, color: "rgba(255,93,93,0.55)" });
-  fx({ k: "ring", x: me.x, y: me.y, r0: me.r, r1: me.r + 58, life: 0.55, color: col, w: 5, a: 0.95 });
-  fx({ k: "ring", x: me.x, y: me.y, r0: me.r, r1: me.r + 34, life: 0.4, color: "#ffd0d0", w: 3, a: 0.9 });
-  fxBurst(me.x, me.y, col, 16, 520, 90);
-  shake = Math.max(shake, 7); sfx("masterwork", me === player ? 0.8 : 0.45);
-  if (bt.dmgTexts.length > 50) bt.dmgTexts.shift();
-  const up = me.y - me.r - 14 > 60;   // 위쪽 벽 가까이면 공 아래에 표시
-  bt.dmgTexts.push({ x: Math.min(W - 80, Math.max(80, me.x)), y: up ? me.y - me.r - 14 : me.y + me.r + 18, vx: 0, vy: up ? -26 : 20, text, size: 17, t: 0, color: col, dur: 1.6 });
+  bt.mfx = bt.mfx.filter(m => m.t < (MFX_DUR[m.kind] || 0.5) && m.b.hp > 0);
+  for (const m of bt.mfx) {
+    const b = m.b, D = MFX_DUR[m.kind] || 0.5, q = m.t / D, fade = 1 - q;
+    ctx.save(); ctx.translate(b.x, b.y); ctx.lineCap = "round";
+    if (m.kind === "spin") {   // 회전 가속: 공 둘레를 빠르게 도는 붉은 소용돌이 3줄
+      ctx.rotate(m.a0 + m.t * 14); ctx.lineWidth = 3; ctx.strokeStyle = `rgba(255,93,93,${0.85 * fade})`;
+      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(0, 0, b.r + 7 + 4 * Math.sin(m.t * 10 + i), i * 2.094, i * 2.094 + 1.1); ctx.stroke(); }
+    } else if (m.kind === "arrow") {   // 화살 추가: 공 위로 떠오르는 붉은 화살
+      const y = -b.r - 10 - 26 * q; ctx.globalAlpha = Math.min(1, fade * 1.5); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(0, y + 12); ctx.lineTo(0, y - 6); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, y - 12); ctx.lineTo(-5, y - 4); ctx.lineTo(5, y - 4); ctx.closePath(); ctx.fill();
+    } else if (m.kind === "split") {   // 분열: 작은 붉은 구슬 두 개가 양옆으로 갈라짐
+      const d = b.r * 0.4 + 26 * q; ctx.rotate(m.a0); ctx.fillStyle = `rgba(255,93,93,${0.9 * fade})`;
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * d, 0, 5 * (1 - 0.4 * q), 0, 7); ctx.fill(); }
+    } else if (m.kind === "pull") {   // 끌어당김: 바깥에서 공으로 조여드는 고리
+      ctx.lineWidth = 3; ctx.strokeStyle = `rgba(255,93,93,${0.8 * fade})`;
+      ctx.beginPath(); ctx.arc(0, 0, b.r + 40 * (1 - q), 0, 7); ctx.stroke();
+    }
+    ctx.restore();
+  }
 }
 function spawnHeal(t, n) {   // 회복: 연두색 "+N"
   if (bt.dmgTexts.length > 50) bt.dmgTexts.shift();
@@ -2655,6 +2959,41 @@ function fxHit(t, src, n) {   // 피해가 들어간 지점에서 튀는 스파�
     fx({ k: "spark", x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.18 + Math.random() * 0.14, color: i % 2 ? "#fff6d5" : col, w: 2 + big * 1.5 });
   }
   if (big >= 0.6) fx({ k: "ring", x, y, r0: 6, r1: 30 + 20 * big, life: 0.25, color: col, w: 3, a: 0.7 });   // 큰 피해는 고리 추가
+  const style = src && src.weapon && HIT_STYLE[src.weapon.name];
+  if (style) hitStyleFx(style, x, y, base, big, col);
+}
+// 무기별 피해 이펙트: 단검 베기 자국 · 대검 초승달 베기 · 실 휘날리는 가닥 · 활 나무 파편 · 가시 가시 조각 · 구슬 물결 · 사슬 고리 · 타락 천사 깃털
+const HIT_STYLE = { "단검": "slash", "대검": "heavy", "실": "strand", "활": "splinter", "가시": "thorn", "구슬": "ripple", "사슬": "links", "타락 천사": "feather", "나무 막대기": "splinter" };
+function chips(x, y, base, n, spread, sp, color, size, kind = "chip") {
+  for (let i = 0; i < n; i++) {
+    const a = base + (Math.random() - 0.5) * spread, v = sp * (0.6 + Math.random() * 0.7);
+    fx({ k: kind, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, rot: Math.random() * 6.283, vr: (Math.random() - 0.5) * 18, s: size * (0.7 + Math.random() * 0.6), color, life: 0.35 + Math.random() * 0.2 });
+  }
+}
+function hitStyleFx(style, x, y, base, big, col) {
+  const px = -Math.sin(base), py = Math.cos(base);   // 충돌 방향에 수직
+  if (style === "slash") {   // 단검: 날카로운 베기 자국 두 줄
+    const L = 20 + 14 * big, t = (Math.random() - 0.5) * 0.8, cx = Math.cos(base + Math.PI / 2 + t), cy = Math.sin(base + Math.PI / 2 + t);
+    fx({ k: "streak", x1: x - cx * L, y1: y - cy * L, x2: x + cx * L, y2: y + cy * L, w: 4, color: "#ffffff", life: 0.2 });
+    fx({ k: "streak", x1: x - cx * L * 0.7 + Math.cos(base) * 5, y1: y - cy * L * 0.7 + Math.sin(base) * 5, x2: x + cx * L * 0.7 + Math.cos(base) * 5, y2: y + cy * L * 0.7 + Math.sin(base) * 5, w: 1.6, color: col, life: 0.14 });
+  } else if (style === "heavy") {   // 대검: 묵직한 초승달 베기 + 금빛 파편
+    fx({ k: "arc", x: x - Math.cos(base) * 10, y: y - Math.sin(base) * 10, r: 22 + 16 * big, a: base + Math.PI, sw: 1.7, w: 7, color: "#ffe9a8", life: 0.2 });
+    chips(x, y, base, 4 + Math.round(3 * big), 1.6, 300, col, 7);
+  } else if (style === "strand") {   // 실: 휘날리는 실 가닥
+    for (let i = 0; i < 4; i++) { const a = base + (Math.random() - 0.5) * 2.2, v = 180 + Math.random() * 160; fx({ k: "strand", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, curl: (Math.random() - 0.5) * 16, color: i % 2 ? "#ffffff" : col, life: 0.35 + Math.random() * 0.15 }); }
+  } else if (style === "splinter") {   // 활: 나무 파편 + 깃털 조각
+    chips(x, y, base, 5, 1.8, 280, "#c08a52", 7, "splinter"); chips(x, y, base, 3, 1.8, 220, col, 5, "splinter");
+  } else if (style === "thorn") {   // 가시: 뾰족한 가시 조각
+    chips(x, y, base, 6, 2.0, 320, col, 8.5);
+  } else if (style === "ripple") {   // 구슬: 겹쳐 퍼지는 물결 + 반짝임
+    fx({ k: "ring", x, y, r0: 4, r1: 26 + 10 * big, life: 0.28, color: col, w: 3, a: 0.85 });
+    fx({ k: "ring", x, y, r0: 2, r1: 16 + 8 * big, life: 0.36, color: "#e8fbff", w: 2, a: 0.7 });
+    for (let i = 0; i < 3; i++) fx({ k: "flash", x: x + px * (Math.random() - 0.5) * 24, y: y + py * (Math.random() - 0.5) * 24, r: 3, life: 0.2, color: "#e8fbff" });
+  } else if (style === "links") {   // 사슬: 작은 고리 파편
+    chips(x, y, base, 3, 1.6, 240, col, 7.5, "link");
+  } else if (style === "feather") {   // 타락 천사: 검은 깃털 조각
+    chips(x, y, base, 4, 2.2, 200, col, 20, "pfeather");
+  }
 }
 function fxImpact(x, y, power, nx, ny, color = "#dfe6f5") {   // 벽·공 충돌 충격파 + 먼지
   const p = Math.min(1, power);
@@ -2677,6 +3016,7 @@ function updateVfx(dt) {
   bt.vfx = bt.vfx.filter(e => {
     e.life -= dt;
     if (e.vx !== undefined) { const k = Math.max(0, 1 - 5 * dt); e.vx *= k; e.vy *= k; e.x += e.vx * dt; e.y += e.vy * dt; }
+    if (e.vr) e.rot += e.vr * dt;
     return e.life > 0;
   });
 }
@@ -2693,6 +3033,27 @@ function drawVfx() {
     } else if (e.k === "ring") {
       ctx.globalAlpha = p * (e.a || 0.6); ctx.strokeStyle = e.color; ctx.lineWidth = e.w * (0.4 + 0.6 * p);
       ctx.beginPath(); ctx.arc(e.x, e.y, e.r0 + (e.r1 - e.r0) * (1 - p * p), 0, 7); ctx.stroke();
+    } else if (e.k === "chip" || e.k === "splinter") {   // 회전하는 파편
+      ctx.save(); ctx.globalAlpha = Math.min(1, p * 1.4); ctx.translate(e.x, e.y); ctx.rotate(e.rot); ctx.fillStyle = e.color;
+      ctx.beginPath();
+      if (e.k === "chip") { ctx.moveTo(e.s, 0); ctx.lineTo(-e.s * 0.6, e.s * 0.45); ctx.lineTo(-e.s * 0.6, -e.s * 0.45); }
+      else { ctx.moveTo(e.s, 0.9); ctx.lineTo(-e.s, 0.9); ctx.lineTo(-e.s, -0.9); ctx.lineTo(e.s, -0.9); }
+      ctx.closePath(); ctx.fill(); ctx.restore();
+    } else if (e.k === "link") {   // 사슬 고리 파편
+      ctx.save(); ctx.globalAlpha = Math.min(1, p * 1.4); ctx.translate(e.x, e.y); ctx.rotate(e.rot); ctx.strokeStyle = e.color; ctx.lineWidth = 2.4;
+      ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(0, 0, e.s, e.s * 0.55, 0, 0, 7); ctx.stroke(); ctx.restore();
+    } else if (e.k === "pfeather") {   // 깃털 조각
+      drawFeather(e.x, e.y, e.rot, e.s, Math.min(1, p * 1.3));
+    } else if (e.k === "streak") {   // 베기 자국
+      ctx.globalAlpha = p; ctx.strokeStyle = e.color; ctx.lineWidth = e.w * (0.3 + 0.7 * p);
+      ctx.beginPath(); ctx.moveTo(e.x1, e.y1); ctx.lineTo(e.x2, e.y2); ctx.stroke();
+    } else if (e.k === "arc") {   // 초승달 베기
+      ctx.globalAlpha = p; ctx.strokeStyle = e.color; ctx.lineWidth = e.w * (0.3 + 0.7 * p);
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (1.15 - 0.15 * p), e.a - e.sw / 2, e.a + e.sw / 2); ctx.stroke();
+    } else if (e.k === "strand") {   // 휘날리는 실 가닥
+      ctx.globalAlpha = p; ctx.strokeStyle = e.color; ctx.lineWidth = 2.2;
+      const L = 0.09, mx = e.x - e.vx * L * 0.5 - e.vy * L * e.curl * 0.05, my = e.y - e.vy * L * 0.5 + e.vx * L * e.curl * 0.05;
+      ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.quadraticCurveTo(mx, my, e.x - e.vx * L, e.y - e.vy * L); ctx.stroke();
     } else if (e.k === "dust") {
       ctx.globalAlpha = p * 0.45; ctx.fillStyle = "#c9d2e6";
       ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (1.6 - 0.6 * p), 0, 7); ctx.fill();
@@ -2843,12 +3204,14 @@ function startBattle(cfg) {
   const p = new Ball(150, H / 2, BALL_R, BALL_MASS, "#4696ff", "YOU", run.maxHp, run.wi, mergeUp(mergeUp(run.up, tmpUp), run.bloodN ? { g_blood: run.bloodN } : {}));
   p.hp = run.hp; p.sb = run.sb; p.relics = run.relics; p.team = "p";
   const foes = [];
+  const wisSel = Array.from({ length: cfg.n }, () => cfg.wis[Math.floor(Math.random() * cfg.wis.length)]);
+  const shared = cfg.shared && !cfg.bossId ? sharedUps(wisSel, Math.round((cfg.budget || 0) * (ascHas(6) ? 1.1 : 1))) : null;   // 일반 적: 전체 예산을 나눠 씀
   for (let i = 0; i < cfg.n; i++) {
-    const wi = cfg.wis[Math.floor(Math.random() * cfg.wis.length)];
+    const wi = wisSel[i];
     let rel = cfg.bossId ? (ascHas(10) && run.floor === 5 ? pickRelics(2, wi) : run.mode === "endless" && run.floor >= 6 ? pickRelics((run.floor - 5) * 2, wi) : []) :   /* 무한 모드 6층부터 보스: 공용 유물 (층-5)×2개 추가 */ pickRelics(cfg.label === "ELITE" && ascHas(12) ? Math.max(cfg.relics || 0, run.floor) : (cfg.relics || 0), wi);   // 보스 적: 일반 유물 없음 (승천 10: 5층에서 2개)   // 승천 10+2: 정예 적 유물 (층수 × 1개)
     if (cfg.label === "ELITE" && ascHas(8)) rel = ["angel", ...rel.filter(k => k !== "angel")];   // 승천 8: 정예 적이 작은 천사 보유
     if (!cfg.label && ascHas(15) && !rel.includes("mine")) rel.push("mine");   // 승천 10+5: 일반 적이 충격 지뢰 보유
-    let eup = cfg.bossId ? {} : randUp(wi, Math.round((cfg.budget || 0) * (ascHas(6) ? 1.1 : 1)));
+    let eup = cfg.bossId ? {} : shared ? shared[i] : randUp(wi, Math.round((cfg.budget || 0) * (ascHas(6) ? 1.1 : 1)));
     if (rel.includes("procedure")) eup = mergeUp(eup, tempUp(wi, 100, eup));
     if (wi === 0 && !UP_THROW.some(id => eup[id])) rel = rel.filter(k => k !== "tbook");   // '투척'이 없는 단검 적에게는 투척 훈련서 제외
     const f = new Ball(380 + Math.random() * 160, H * (i + 1) / (cfg.n + 1), BALL_R, BALL_MASS, cfg.color || "#eb5050", cfg.label || "ENEMY", cfg.hp, wi, eup);
@@ -2866,7 +3229,7 @@ function startBattle(cfg) {
   for (const b of [p, ...foes]) {
     b.mineLeft = b.relics.includes("mine") ? 2 : 0;                 // 충격 지뢰
     if (b.relics.includes("angel")) {                              // 작은 천사: 같은 팀 작은 공
-      const wi = Math.floor(Math.random() * PW);
+      const wi = PLAY_W[Math.floor(Math.random() * PLAY_W.length)];
       const m = new Ball(b.x, Math.min(H - 30, Math.max(30, b.y + (b.y > H / 2 ? -100 : 100))), BALL_R * 0.6, 1,
         b.team === "p" ? "#7fb8ff" : "#ff9a9a", "ALLY", 15 * run.floor, wi, randUp(wi, 30 * run.floor));
       m.team = b.team; minions.push(m);
@@ -2988,6 +3351,7 @@ function drawSteve() {
   }
 }
 function stepBattle(dt) {
+  if (bt.mfx) for (const m of bt.mfx) m.t += dt;   // 걸작 문양 시간 (게임 시간 기준)
   bt.t += dt;
   updateVfx(dt);
   bt.shards = bt.shards.filter(sh => {   // 파편: 중력으로 떨어져 창 바깥으로 사라짐
@@ -3007,7 +3371,7 @@ function stepBattle(dt) {
   for (const b of all) {   // 이동 속도: 기본 속도로 서서히 회복
     const slow = all.some(o => o.team !== b.team && o.relics.includes("dryice") && Math.hypot(o.x - b.x, o.y - b.y) < o.r * 2.6 + b.r) ? 0.8 : 1;
     const q = (bt.t < 1.5 && b.relics.includes("quick")) ? 1.2 : 1;
-    const target = (SPEED + b.sb) * q * slow * (b.slowT > 0 ? (b.slowK || 0.8) : 1) * (b.weapon.speedMult ? b.weapon.speedMult() : 1) * (1 + 0.01 * (b.stk || 0));
+    const target = (SPEED + b.sb) * q * slow * (b.slowT > 0 ? (b.slowK || 0.8) : 1) * (b.weapon.speedMult ? b.weapon.speedMult() : 1) * (1 + 0.01 * (b.stk || 0)) * (b.tensT > bt.t ? b.tensK : 1);   // 사슬 장력
     const sp = Math.hypot(b.vx, b.vy);
     if (sp > 0) { const d = target - sp, k = (sp + Math.sign(d) * Math.min(Math.abs(d), RECOVER * dt)) / sp; b.vx *= k; b.vy *= k; }
   }
@@ -3024,7 +3388,7 @@ function stepBattle(dt) {
     if (me.bellT > 0) me.bellT = Math.max(0, me.bellT - dt);
     me.leechCd = Math.max(0, (me.leechCd || 0) - dt);
     me.bloodCd = Math.max(0, (me.bloodCd || 0) - dt);
-    me.slowT = Math.max(0, (me.slowT || 0) - dt);
+    me.slowT = Math.max(0, (me.slowT || 0) - dt); me.vulnT = Math.max(0, (me.vulnT || 0) - dt);
     me.boostT = Math.max(0, (me.boostT || 0) - dt);
     me.armCd = Math.max(0, (me.armCd || 0) - dt);
     me.dodgeT = Math.max(0, (me.dodgeT || 0) - dt);
@@ -3162,6 +3526,10 @@ function win() {
     thornOpen = true; weaponUnlockPop(4);
     try { localStorage.setItem("bb_thorn", "1"); } catch (e) {}
   }
+  if (c.boss && run.floor === 4 && !chainOpen) {   // 사슬: 4층 보스 클리어
+    chainOpen = true; weaponUnlockPop(9);
+    try { localStorage.setItem("bb_chain", "1"); } catch (e) {}
+  }
   if (c.boss && run.floor === 3 && !orbOpen) {
     orbOpen = true; weaponUnlockPop(5);
     try { localStorage.setItem("bb_orb", "1"); } catch (e) {}
@@ -3169,7 +3537,7 @@ function win() {
   if (c.boss && run.mode === "ascend" && run.floor >= ASC_FLOORS) {   // 승천 모드 클리어
     run.cleared = true; rewardExtra = `승천 ${ascName(run.asc)} 클리어!`;
     if (run.asc === (ascUnlock[run.wi] || 0) && run.asc < ASC_MAX) { ascUnlock[run.wi] = run.asc + 1; store("bb_asc", ascUnlock); rewardExtra2 = `승천 ${ascName(run.asc + 1)} 해금!`; }
-    if (run.asc >= 1 && !shieldOpen) { shieldOpen = true; weaponUnlockPop(6); try { localStorage.setItem("bb_shield", "1"); } catch (e) {} }
+    if (run.asc >= 1 && !shieldOpen && !HIDDEN_W.includes(6)) { shieldOpen = true; weaponUnlockPop(6); try { localStorage.setItem("bb_shield", "1"); } catch (e) {} }
   }
   scene = "reward";
 }
@@ -3202,6 +3570,7 @@ function drawBattle() {
   for (const b of alive) b.drawShadow();
   for (const b of alive) b.draw();
   for (const b of alive) if (b.weapon.drawOver) b.weapon.drawOver(b);
+  drawMasterFx();   // 걸작 발동 문양
   drawDfx();   // 타락 천사 사망 연출
   if (bt.grap) {   // 그래플 훅 줄
     const g = bt.grap; ctx.save(); ctx.lineCap = "round"; ctx.strokeStyle = "#d8c7a8"; ctx.lineWidth = 3; ctx.setLineDash([9, 5]); ctx.lineDashOffset = -clock * 60;
@@ -3315,7 +3684,7 @@ let menuArm = "", menuArmT = 0;
 function drawMenu() {
   drawDemoBg();
   drawLogo();
-  const n = Object.keys(RELICS).filter(k => seenRelics[k]).length;
+  const n = Object.keys(RELICS).filter(k => seenRelics[k]).length;   // 숨긴 유물도 이미 발견했다면 도감과 같이 셈
   const sv = peekSave(), arm = menuArm && clock - menuArmT < 3 ? menuArm : "";
   let y0 = 230;
   if (sv) {
@@ -3328,11 +3697,11 @@ function drawMenu() {
   button(150, y0, 300, 62, "승천 모드", go("a", () => { mode = "ascend"; sel = 0; ascSel = ascUnlock[sel] || 0; scene = "title"; }), Object.assign({ primary: !sv, size: 20, r: 16, icon: "crown", iconColor: "#ffd166", sub: "5층까지 도전 · 클리어 시 더 높은 난이도", subColor: C.sub }, warn("a")));
   button(150, y0 + 82, 300, 62, "무한 모드", go("e", () => { mode = "endless"; sel = 0; scene = "title"; }), Object.assign({ size: 20, r: 16, icon: "swords", iconColor: "#8fb0ff", sub: "끝없이 이어지는 층 · 얼마나 높이 올라갈 수 있을까", subColor: C.sub }, warn("e")));
   const bIds = Object.keys(BOSSES), nb = bIds.filter(k => seenBoss[k]).length;   // 도감: 유물 / 보스 (반씩)
-  button(150, y0 + 164, 146, 62, "유물 도감", () => { giveMode = false; codexSel = null; codexTab = 0; codexMode = "relic"; scene = "codex"; }, { size: 18, r: 16, icon: "gem", iconColor: C.gold, sub: `발견 ${n} / ${Object.keys(RELICS).length}` });
+  button(150, y0 + 164, 146, 62, "유물 도감", () => { giveMode = false; codexSel = null; codexTab = 0; codexMode = "relic"; scene = "codex"; }, { size: 18, r: 16, icon: "gem", iconColor: C.gold, sub: `발견 ${n} / ${Object.keys(RELICS).filter(k => !HIDDEN_RELICS.includes(k) || seenRelics[k]).length}` });
   button(304, y0 + 164, 146, 62, "보스 도감", () => { giveMode = false; codexMode = "boss"; scene = "codex"; }, { size: 18, r: 16, icon: "crown", iconColor: "#c77dff", sub: `만남 ${nb} / ${bIds.length}` });
 }
 // 무기 선택 (모드 공통): 타이틀 로고 없이 화면 전체를 무기 목록에 사용 (무기가 늘어나면 줄이 자동으로 늘어남)
-const WORDER = [0, 1, 3, 2, 4, 5, 6];   // 무기 선택 화면 표시 순서
+const WORDER = [0, 1, 3, 2, 4, 5, 9];   // 무기 선택 화면 표시 순서 (방패는 숨김, 9: 사슬)
 // 무기 해금 팝업 (우측 상단, 장면이 바뀌어도 유지)
 const wPop = [];
 function weaponUnlockPop(wi) { wPop.push({ wi, t: 0 }); sfx("unlock", 1); }
@@ -3350,8 +3719,8 @@ function drawWPop(dt) {
     ctx.restore();
   });
 }
-const wLocked = wi => (wi === 2 && !threadOpen) || (wi === 4 && !thornOpen) || (wi === 5 && !orbOpen) || (wi === 6 && !shieldOpen);
-const WUNLOCK = { 2: "1층 보스 클리어", 4: "2층 보스 클리어", 5: "3층 보스 클리어", 6: "승천 1 클리어" };
+const wLocked = wi => (wi === 9 && !chainOpen) || (wi === 2 && !threadOpen) || (wi === 4 && !thornOpen) || (wi === 5 && !orbOpen) || (wi === 6 && !shieldOpen);
+const WUNLOCK = { 2: "1층 보스 클리어", 4: "2층 보스 클리어", 5: "3층 보스 클리어", 9: "4층 보스 클리어", 6: "승천 1 클리어" };
 function drawTitle() {
   const asc = mode === "ascend";
   for (const [x, y, r, c] of [[540, 70, 34, "#eb5050"], [60, 560, 40, "#36b37e"], [540, 560, 44, "#9b4dde"]]) {   // 배경 공
@@ -3462,7 +3831,7 @@ function drawBossCodex() {
   });
 }
 function drawCodex() {
-  const G = giveMode && run, all = Object.keys(RELICS), n = all.filter(k => seenRelics[k]).length;
+  const G = giveMode && run, all = Object.keys(RELICS).filter(k => !HIDDEN_RELICS.includes(k) || seenRelics[k]), n = all.filter(k => seenRelics[k]).length;
   if (!G && codexMode === "boss") { drawBossCodex(); return; }
   // 분류: 전체 / 공용(일반 획득) / 무기 전용 / 미지(미지 이벤트에서만 획득)
   const CODEX_TABS = [["전체", () => true], ["공용", k => RWEAP[k] === undefined && !ARENA_ONLY.includes(k) && !EVENT_ONLY.includes(k)], ["무기 전용", k => RWEAP[k] !== undefined], ["미지", k => ARENA_ONLY.includes(k) || EVENT_ONLY.includes(k)]];
@@ -3595,7 +3964,7 @@ const EVENTS = [
     choices: [
       { label: "가져갈테면 가져가봐라!", outs: [{ p: 100, text: '[r]"피 맛을 봐야 정신을 차리겠군!"[/r]\n도적들이 달려들었다. 젠장!', battle: () => {
         const f = run.floor;   // 현재 층의 2배 수의 일반 적, 내 공은 중앙·적은 사방에서 시작
-        return { n: f * 2, hp: enemyHp("normal", f), wis: [0, 1, 3], gold: goldFor(f), budget: enemyBudget("normal", f), surround: true };
+        return { n: normalN(f) * 2, hp: enemyHp("normal", f), wis: [0, 1, 3], gold: goldFor(f), budget: enemyBudget("normal", f), surround: true, shared: true };
       } }] },
       { label: () => run.relics.includes("victor") ? "'승자의 목걸이'를 슬쩍 보여준다." : "???", lock: () => !run.relics.includes("victor"), outs: [
         { p: 30, art: "flee", text: '[r]"이... 이런... 미친..!!! 도망가!!!!!"[/r]\n목걸이의 의미를 아는 녀석들이라 다행이군.', act: () => { run.banditNecklace = true; return null; } },
@@ -4356,7 +4725,7 @@ function drawEvent() {
 let betS = null;
 function startBet() {
   reseed("bet"); logNode({ t: 1 });
-  const f = run.floor, wb = Math.floor(Math.random() * PW), wr = (wb + 1 + Math.floor(Math.random() * (PW - 1))) % PW, mk = (x, col, team, label, wi) => {
+  const f = run.floor, wbI = Math.floor(Math.random() * PLAY_W.length), wb = PLAY_W[wbI], wr = PLAY_W[(wbI + 1 + Math.floor(Math.random() * (PLAY_W.length - 1))) % PLAY_W.length], mk = (x, col, team, label, wi) => {
     const up = randUp(wi, Math.round(enemyBudget("bet", f) * (ascHas(6) ? 1.1 : 1)));
     const b = new Ball(x, H / 2 + (Math.random() - 0.5) * 120, BALL_R, BALL_MASS, col, label, enemyHp("elite", f), wi, up);
     b.team = team; b.relics = []; b.upN = Object.values(up).reduce((a, c) => a + c, 0);
@@ -5006,21 +5375,21 @@ function applyCode(raw) {
   elCodeList.innerHTML = "";
   const c = raw.trim().toUpperCase(), set = (t, ok) => { elCodeMsg.style.whiteSpace = ""; elCodeMsg.textContent = t; elCodeMsg.style.color = ok ? "#1f9d57" : "#d64550"; };
   if (c === "RESET") {
-    threadOpen = thornOpen = orbOpen = shieldOpen = false;
+    threadOpen = thornOpen = orbOpen = shieldOpen = chainOpen = false;
     for (const k of Object.keys(ascUnlock)) delete ascUnlock[k];
     for (const k of Object.keys(seenRelics)) delete seenRelics[k];
     for (const k of Object.keys(seenBoss)) delete seenBoss[k]; store("bb_bosses", seenBoss);
-    try { for (const k of ["bb_thread", "bb_thorn", "bb_orb", "bb_shield"]) localStorage.removeItem(k); } catch (e) {}
+    try { for (const k of ["bb_thread", "bb_thorn", "bb_orb", "bb_shield", "bb_chain"]) localStorage.removeItem(k); } catch (e) {}
     store("bb_asc", ascUnlock); store("bb_relics", seenRelics);
     if (mode === "ascend") ascSel = 0;
-    if (sel === 2 || sel === 4 || sel === 5 || sel === 6) sel = 0;
+    if (wLocked(sel)) sel = 0;   // 잠긴 무기를 고르고 있었다면 단검으로
     set("초기화했습니다: 승천 단계, 도감, 무기 해금", true);
   } else if (c === "ALLOPEN") {
-    threadOpen = thornOpen = orbOpen = shieldOpen = true;
-    for (let i = 0; i < PW; i++) ascUnlock[i] = ASC_MAX;
+    threadOpen = thornOpen = orbOpen = shieldOpen = chainOpen = true;
+    for (const i of [...PLAY_W, 6]) ascUnlock[i] = ASC_MAX;
     for (const k of Object.keys(RELICS)) seenRelics[k] = 1;
     for (const k of Object.keys(BOSSES)) seenBoss[k] = 5; store("bb_bosses", seenBoss);
-    try { for (const k of ["bb_thread", "bb_thorn", "bb_orb", "bb_shield"]) localStorage.setItem(k, "1"); } catch (e) {}
+    try { for (const k of ["bb_thread", "bb_thorn", "bb_orb", "bb_shield", "bb_chain"]) localStorage.setItem(k, "1"); } catch (e) {}
     store("bb_asc", ascUnlock); store("bb_relics", seenRelics);
     set("모든 승천 단계, 도감, 무기를 해금했습니다", true);
   } else if (c === "SETMIZI") {   // 미지 이벤트 목록을 띄워 골라서 교체
